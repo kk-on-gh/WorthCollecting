@@ -174,15 +174,28 @@ function waysFor(itemId, faction, depth, seen)
 		end
 	end
 	if item.vend then
-		local fitting, any
+		-- a vendor somewhere on the map beats one that fits the faction but has no spots
+		local fitting, placed, any
 		for _, npcId in ipairs(item.vend) do
 			local t = target("npc", npcId)
 			any = any or t
-			if not fitting and D.FitsFaction(t.fac, faction) then
+			local fits = D.FitsFaction(t.fac, faction)
+			if t.map and fits and not fitting then
 				fitting = t
+			elseif t.map and not placed then
+				placed = t
 			end
 		end
-		local who = fitting or any
+		if not (fitting or placed) then
+			for _, npcId in ipairs(item.vend) do
+				local t = target("npc", npcId)
+				if D.FitsFaction(t.fac, faction) then
+					fitting = t
+					break
+				end
+			end
+		end
+		local who = fitting or placed or any
 		ways[#ways + 1] = {
 			kind = "vendor",
 			ok = fitting ~= nil,

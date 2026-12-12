@@ -1,0 +1,7 @@
+<Bindings>
+	<Binding name="WORTHCOLLECTING_TOGGLE" header="WORTHCOLLECTING" category="ADDONS">
+		WorthCollecting.ToggleMainWindow()
+	</Binding>
+	<Binding name="CLICK WorthCollectingFindButton:LeftButton" category="ADDONS"/>
+	<Binding name="CLICK WorthCollectingActionButton:LeftButton" category="ADDONS"/>
+</Bindings>

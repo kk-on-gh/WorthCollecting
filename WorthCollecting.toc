@@ -5,10 +5,23 @@
 ## Version: 0.1-dev
 ## Group: WorthCollecting
 ## SavedVariables: WorthCollectingDB
+## IconTexture: Interface\Icons\INV_Box_PetCarrier_01
 ## X-License: GPL-3.0
 
-Core/Namespace.lua
-Data/Sources.lua
-Data/Notes.lua
-Source/Data.lua
-Guide/Steps.lua
+Libs\WorthKit\Kit.lua
+Libs\WorthKit\Skin.lua
+Libs\WorthKit\Widgets.lua
+Libs\WorthKit\Waypoints.lua
+Libs\WorthKit\Minimap.lua
+Libs\WorthKit\Debug.lua
+
+Core\Namespace.lua
+Data\Sources.lua
+Data\Notes.lua
+Source\Data.lua
+Core\Text.lua
+Source\Ownership.lua
+Guide\Steps.lua
+UI\List.lua
+Guide\Window.lua
+Core\Main.lua

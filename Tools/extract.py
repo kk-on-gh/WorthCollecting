@@ -20,6 +20,7 @@ FUN_LIST = os.path.join(ROOT, "Data", "fun-items.txt")
 NOTES = os.path.join(ROOT, "Data", "Notes.lua")
 
 CHAIN_DEPTH = 15
+LEARN_SPELL = 55884
 ALLIANCE_BIT, HORDE_BIT = 1 << 32, 1 << 33
 QUESTIE_ALLIANCE, QUESTIE_HORDE = 77, 178
 LUA_KEYWORDS = set("and break do else elseif end false for function if in local nil not or repeat return then true until while".split())
@@ -296,9 +297,12 @@ def main():
             if iid in species_item:
                 entry["sp"] = species_item[iid]
             entry.update(item_sources(iid))
-            eff = row("ieff", iid)
-            if eff and isinstance(field(eff, 1), list):
-                entry["spell"] = field(field(eff, 1), 1)
+            for effect in row("ieff", iid) or []:
+                spell, trigger = field(effect, 1), field(effect, 2)
+                if trigger == 6:
+                    entry["teach"] = spell
+                elif trigger == 0 and spell != LEARN_SPELL and "spell" not in entry:
+                    entry["spell"] = spell
             price = row("iprice", iid)
             if entry.get("vend") and price and field(price, 1):
                 entry["cost"] = field(price, 1)
@@ -404,7 +408,7 @@ def main():
         w("-- ForeverDB: https://github.com/foreverfraddons/forever-db, by Fatedfr. Its sources and\n")
         w("-- their licences are listed in Data/Licenses/LICENSE-DATA.txt.\n")
         w("-- items: n name, q quality, k kind, sp pet species, drop/odrop {{npc or object, chance per 10000}},\n")
-        w("--   idrop {{container item, chance}}, vend {npcs}, rew {quests}, cost copper, spell on use\n")
+        w("--   idrop {{container item, chance}}, vend {npcs}, rew {quests}, cost copper, spell on use, teach spell learned\n")
         w("-- quests: pre any one of, preAll all of, needs items, from/to givers and enders (c npc, o object)\n")
         w("-- npcs/objects: at {[uiMap]={x,y,x,y,...}} on a 0-1000 scale; pet = companion creature, no spots\n")
         w("local _, ns = ...\n")

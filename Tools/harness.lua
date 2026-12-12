@@ -1,7 +1,7 @@
 -- Headless checks for the data and step builder. Lua 5.1.
 -- usage (from the addon folder): lua5.1 Tools/harness.lua
 local ROOT = (arg[0]:match("^(.*)/Tools/") or ".") .. "/"
-local FILES = { "Core/Namespace.lua", "Data/Sources.lua", "Data/Notes.lua", "Source/Data.lua", "Guide/Steps.lua" }
+local FILES = { "Core/Namespace.lua", "Data/Sources.lua", "Data/Notes.lua", "Source/Data.lua", "Core/Text.lua", "Guide/Steps.lua" }
 
 local faction = "Horde"
 function UnitFactionGroup()
@@ -105,6 +105,13 @@ for fac, chain in pairs(CHAIN) do
 	local vendor = find(g.ways, function(w) return w.kind == "vendor" end)
 	check(vendor and vendor.steps[1].who.id == 214954 and vendor.steps[1].who.map == 1434, "bag: Rix Xizzix sells it in STV")
 end
+
+-- vendors with spots beat spotless ones
+g = build(2411, "Horde")
+check(g.onlyFor == "A", "Black Stallion: Horde sees Alliance only")
+check(g.steps[1].who and g.steps[1].who.map ~= nil, "Black Stallion: a vendor with spots")
+g = build(2411, "Alliance")
+check(not g.onlyFor and g.steps[1].who.map ~= nil, "Black Stallion: Alliance buys it from a placed vendor")
 
 -- every collectible builds without error
 local built = 0

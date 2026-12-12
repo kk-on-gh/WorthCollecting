@@ -1,0 +1,364 @@
+-- Headless UI check. Lua 5.1, mocked client (from Worth Preparing's harness), real data.
+-- usage (from the addon folder): lua5.1 Tools/uiharness.lua   env: FACTION=Alliance, V=1 prints the debug report
+local mode = "none"
+local objs, order = {}, {}
+local NOW = 100
+local timers = {}
+local function ser(v, d)
+	d = d or 0
+	if type(v)=="table" then
+		if v.__id then return "#"..v.__id end
+		if d>2 then return "{..}" end
+		local ks={} for k in pairs(v) do ks[#ks+1]=tostring(k) end table.sort(ks)
+		local o={} for _,k in ipairs(ks) do local x=v[k]; if x==nil then x=v[tonumber(k)] end o[#o+1]=k.."="..ser(x,d+1) end
+		return "{"..table.concat(o,",").."}"
+	elseif type(v)=="function" then return "fn" end
+	return tostring(v)
+end
+TAINT = nil  -- "eui" while engine code runs
+local M = {}
+local new
+local proto = {}
+local mt = {}
+mt.__index = function(t,k)
+	local f = proto[k]
+	if f then
+		return function(self, ...)
+			if self.__log and not (k:match("^Get") or k:match("^Is") or k=="HasFocus") then
+				local a = {} for i=1,select("#",...) do a[i]=ser((select(i,...))) end
+				self.__log[#self.__log+1] = k.."("..table.concat(a,",")..")"
+			end
+			return f(self, ...)
+		end
+	end
+	if type(k)=="string" and k:match("^[A-Z]") and (proto.__generic[k]) then
+		return function(self, ...)
+			local a = {} for i=1,select("#",...) do a[i]=ser((select(i,...))) end
+			self.__log[#self.__log+1] = k.."("..table.concat(a,",")..")"
+		end
+	end
+	return nil
+end
+proto.__generic = {}
+for w in ([[SetFrameStrata SetToplevel SetMovable SetResizable SetClampedToScreen SetResizeBounds SetDontSavePosition EnableMouse EnableKeyboard RegisterForDrag RegisterForClicks StartMoving StopMovingOrSizing Raise SetJustifyH SetJustifyV SetWordWrap SetMaxLines SetSpacing SetShadowOffset SetShadowColor SetTexCoord SetBlendMode SetDesaturated SetRotation SetGradient SetAutoFocus SetNumeric SetTextInsets SetMultiLine SetCursorPosition HighlightText SetFocus ClearFocus SetOrientation SetValueStep SetObeyStepOnDrag SetHitRectInsets LockHighlight UnlockHighlight SetClipsChildren SetMaxLetters SetID SetSnapToPixelGrid SetTexelSnappingBias RegisterEvent UnregisterEvent SetScrollChild SetUserPlaced SetLooping SetFromAlpha SetToAlpha SetDuration SetMouseClickEnabled SetMouseMotionEnabled SetPushedTextOffset SetIgnoreParentAlpha SetIgnoreParentScale SetDefaultText SetAttribute SetPropagateKeyboardInput AddMaskTexture SetBorderBlendMode SetShown2 EnableMouseWheel SetCountInvisibleLetters CopyFontObject SetDrawLayer SetDisabledTexture SetTextScale SetMask SetNonBlocking SetParent SetNonSpaceWrap SetTextToFit SetSmoothing]]):gmatch("%S+") do proto.__generic[w]=true end
+local n=0
+function new(type_, name, parent, template)
+	n=n+1
+	local o = setmetatable({__id=n,__type=type_,__name=name,__parent=parent,__tpl=template,__log={},__kids={},__regions={},__scripts={},__shown=true,__w=100,__h=20,__alpha=1,__level=parent and (parent.__level or 0)+1 or 0,__by=TAINT or "ws"}, mt)
+	order[#order+1]=o
+	if name then _G[name]=o end
+	return o
+end
+local function isRegion(o) return o.__type=="Texture" or o.__type=="FontString" end
+local function frame(type_, name, parent, template)
+	if type_=="DropdownButton" and not template then error("x") end
+	local o = new(type_,name,parent,template)
+	if parent then parent.__kids[#parent.__kids+1]=o end
+	local save=TAINT; TAINT="blizz"
+	if template then
+		if template:find("UIPanelScrollFrameTemplate") then
+			o.ScrollBar = frame("Slider",nil,o)
+			o.ScrollBar.ScrollUpButton = frame("Button",nil,o.ScrollBar); o.ScrollBar.ScrollDownButton=frame("Button",nil,o.ScrollBar)
+			for _,k in ipairs{"ScrollUpButton","ScrollDownButton"} do o.ScrollBar[k]:SetNormalTexture("x") end
+			o.ScrollBar.__thumb = o.ScrollBar:CreateTexture()
+		elseif template:find("UIPanelButtonTemplate") then
+			for _,k in ipairs{"Left","Middle","Right"} do o[k]=o:CreateTexture() end
+			o:SetHighlightTexture("hl"); o.Text=o:CreateFontString(); o.__fs=o.Text
+		elseif template:find("PanelTabButton") then
+			for _,k in ipairs{"Left","Middle","Right","LeftActive"} do o[k]=o:CreateTexture() end
+			o.Text=o:CreateFontString(); o.__fs=o.Text
+		elseif template:find("UICheckButton") then
+			o:SetNormalTexture("n"); o:SetPushedTexture("p"); o:SetCheckedTexture("c"); o:SetHighlightTexture("h")
+		elseif template:find("UIPanelCloseButton") then o:SetNormalTexture("n")
+		elseif template:find("WowStyle1") then o.Background=o:CreateTexture(); o.Arrow=o:CreateTexture(); o.Text=o:CreateFontString(); o.__fs=o.Text; proto.__generic.SetupMenu=true; o.SetupMenu=function(self,f) self.__menu=f end o.__fs=o.Text
+		elseif template:find("SearchBox") then for _,k in ipairs{"Left","Middle","Right","searchIcon"} do o[k]=o:CreateTexture() end
+		elseif template:find("GlowBox") then for _,k in ipairs{"BG","ShadowTop","GlowTop"} do o[k]=o:CreateTexture() end
+		end
+	end
+	TAINT=save
+	return o
+end
+function proto.CreateTexture(self,nm,layer,inh,sub) local o=new("Texture",nm,self); o.__layer=layer; self.__regions[#self.__regions+1]=o; return o end
+function proto.CreateFontString(self,nm,layer,inh) local o=new("FontString",nm,self,inh); self.__regions[#self.__regions+1]=o; return o end
+function proto.CreateMaskTexture(self) return new("MaskTexture",nil,self) end
+function proto.CreateAnimationGroup(self) return new("AnimationGroup",nil,self) end
+function proto.CreateAnimation(self) return new("Animation",nil,self) end
+function proto.GetRegions(self) return unpack(self.__regions) end
+function proto.GetChildren(self) return unpack(self.__kids) end
+function proto.GetParent(self) return self.__parent end
+function proto.GetName(self) return self.__name end
+function proto.GetObjectType(self) return self.__type end
+function proto.IsObjectType(self,t) return self.__type==t or (t=="Button" and self.__type=="CheckButton") end
+function proto.IsForbidden() return false end
+local function setTex(key) return function(self,f) if f~="" or not self[key] then if not self[key] then self[key]=self:CreateTexture() end end self[key].__file=f end end
+for _,k in ipairs{"Normal","Pushed","Highlight","Checked","DisabledChecked"} do proto["Set"..k.."Texture"]=setTex("__"..k); proto["Get"..k.."Texture"]=function(self) return self["__"..k] end end
+proto.GetDisabledTexture=function() end
+function proto.SetThumbTexture(self,t) self.__thumb=t end
+function proto.GetThumbTexture(self) return self.__thumb end
+function proto.SetTexture(self,f) self.__file=f end
+function proto.SetAtlas(self,f) self.__file=f end
+function proto.GetTexture(self) return self.__file end
+function proto.SetColorTexture(self,r,g,b,a) self.__color={r,g,b,a}; self.__file=nil end
+function proto.SetVertexColor(self,r,g,b,a) self.__vc={r,g,b,a} end
+function proto.GetVertexColor(self) return unpack(self.__vc or {1,1,1,1}) end
+function proto.SetTextColor(self,r,g,b,a) self.__tc={r,g,b,a} end
+function proto.GetTextColor(self) return unpack(self.__tc or {1,1,1,1}) end
+function proto.SetFont(self,...) self.__font={...} end
+function proto.GetFont(self) return unpack(self.__font or {"F",12,""}) end
+function proto.SetFontObject(self,f) self.__fo=f; self.__tc=nil end
+function proto.GetFontObject(self) return type(self.__fo)=="table" and self.__fo or nil end
+for _,k in ipairs{"Normal","Highlight","Disabled"} do proto["Set"..k.."FontObject"]=function(self,f) self["__f"..k]=f end end
+function proto.SetText(self,t) if self.__fs then self.__fs.__text=t elseif self.__type=="Button" then self.__fs=self:CreateFontString(); self.__fs.__text=t end self.__text=t; local s=self.__scripts.OnTextChanged if s then s(self,false) end end
+function proto.SetFormattedText(self,t) self.__text=t end
+function proto.GetText(self) return self.__text or "" end
+function proto.GetFontString(self) return self.__fs end
+function proto.GetStringWidth(self) return 50 end
+function proto.GetStringHeight(self) return 12 end
+function proto.GetCursorPosition() return 0 end
+function proto.SetSize(self,w,h) self.__w,self.__h=w,h end
+function proto.SetWidth(self,w) self.__w=w end
+function proto.SetHeight(self,h) self.__h=h end
+function proto.GetWidth(self) return self.__w>1 and self.__w or 600 end
+function proto.GetHeight(self) return self.__h end
+function proto.GetSize(self) return self.__w,self.__h end
+for _,k in ipairs{"ClearAllPoints","SetScale"} do proto[k]=function() end end
+-- the client's rule: protected frames anchor only to frames
+local function anchorCheck(self,rel) if self.__tpl=="SecureActionButtonTemplate" and type(rel)=="table" and (rel.__type=="Texture" or rel.__type=="FontString") then error("Cannot anchor protected frames to regions") end end
+function proto.SetPoint(self,p,rel) anchorCheck(self,rel) end
+function proto.SetAllPoints(self,rel) anchorCheck(self,rel) end
+function proto.GetPoint() return "CENTER",nil,"CENTER",0,0 end
+function proto.GetNumPoints() return 1 end
+function proto.GetScale() return 1 end
+function proto.GetEffectiveScale() return 1 end
+function proto.GetLeft() return 10 end function proto.GetRight() return 900 end
+function proto.GetTop() return 600 end function proto.GetBottom() return 10 end
+function proto.SetAlpha(self,a) self.__alpha=a end function proto.GetAlpha(self) return self.__alpha end
+function proto.SetFrameLevel(self,l) self.__level=l end function proto.GetFrameLevel(self) return self.__level end
+function proto.GetFrameStrata() return "HIGH" end
+local function fire(o,s,...) local f=o.__scripts[s] if f then f(o,...) end end
+function proto.Show(self) local was=self.__shown self.__shown=true if not was then fire(self,"OnShow") end end
+function proto.Hide(self) local was=self.__shown self.__shown=false if was then fire(self,"OnHide") end end
+function proto.SetShown(self,s) if s then self:Show() else self:Hide() end end
+function proto.IsShown(self) return self.__shown end
+function proto.IsVisible(self) local o=self while o do if not o.__shown then return false end o=o.__parent end return true end
+function proto.HasFocus() return false end
+function proto.SetScript(self,s,f) self.__scripts[s]=f end
+function proto.GetScript(self,s) return self.__scripts[s] end
+function proto.HookScript(self,s,f) local old=self.__scripts[s] self.__scripts[s]=old and function(...) old(...) f(...) end or f end
+function proto.SetEnabled(self,e) local w=self.__en~=false; self.__en=e and true or false; if w~=self.__en then fire(self,e and "OnEnable" or "OnDisable") end end
+function proto.Enable(self) self:SetEnabled(true) end function proto.Disable(self) self:SetEnabled(false) end
+function proto.IsEnabled(self) return self.__en~=false end
+function proto.SetChecked(self,c) self.__ck=c end function proto.GetChecked(self) return self.__ck end
+function proto.SetMinMaxValues(self,a,b) end function proto.SetValue(self,v) self.__v=v end function proto.GetValue(self) return self.__v or 0 end
+function proto.GetVerticalScroll() return 0 end function proto.SetVerticalScroll() end function proto.GetVerticalScrollRange() return 0 end
+function proto.IsMouseOver() return false end
+function proto.SetAttribute(self,k,v) self.__attr=self.__attr or {} self.__attr[k]=v self.__log[#self.__log+1]="SetAttribute("..tostring(k)..","..tostring(v)..")" end
+function proto.GetAttribute(self,k) return self.__attr and self.__attr[k] end
+function proto.IsProtected(self) return self.__tpl=="SecureActionButtonTemplate" end
+function proto.GetID() return 1 end
+function proto.SetBackdrop(self,b) self.__bd=b end
+local function bdc(k) return function(self,...) if not self.__bd then self.__log[#self.__log]=nil return end self[k]={...} end end
+proto.SetBackdropColor=bdc("__bdc") proto.SetBackdropBorderColor=bdc("__bdb")
+
+CreateFrame = frame
+GetLocale=function() return "enUS" end
+function proto.IsPlaying(self) return self.__playing end
+function proto.Play(self) self.__playing=true end
+function proto.Stop(self) self.__playing=false end
+function proto.GetTextInsets() return 2,2,2,2 end
+function proto.GetAtlas(self) return self.__atlas end
+function proto.SetAtlas(self,a) self.__atlas=a self.__file=a end
+function proto.GetDrawLayer() return "ARTWORK",0 end
+function proto.SetDrawLayer() end
+MenuStyleMixin={} function CreateFromMixins(m) local t={} for k,v in pairs(m) do t[k]=v end return t end
+SOUNDKIT={IG_MAINMENU_OPTION_CHECKBOX_ON=1}
+local function newDesc() local d={els={},inits={}}
+	function d:AddInitializer(f) self.inits[#self.inits+1]=f end
+	function d:EnumerateElementDescriptions() return ipairs(self.els) end
+	local function add(kind,text) local e=newDesc() e.kind=kind e.text=text table.insert(d.els,e) return e end
+	function d:CreateRadio(t,isSel,onSel) local e=add("radio",t) e.onSel=onSel return e end function d:CreateCheckbox(t) return add("check",t) end
+	function d:CreateButton(t) return add("button",t) end function d:CreateTitle(t) return add("title",t) end
+	function d:CreateDivider() return add("div") end function d.SetScrollMode() end function d.SetEnabled() end
+	return d end
+MENUS=0
+local function runMenu(owner, root, style)
+	MENUS=MENUS+1
+	if style then local m=frame("Frame",nil,UIParent) m.AttachTexture=function(self) return self:CreateTexture() end style.Generate(m) assert(style.GetInset(m).left) end
+	local function walk(d) for _,e in ipairs(d.els) do
+		local b=frame(e.kind=="title" and "Frame" or "Button",nil,UIParent) b.AttachTexture=function(self) return self:CreateTexture() end
+		b.fontString=b:CreateFontString() b.fontString.__text=e.text b.highlight=b:CreateTexture()
+		if e.kind=="radio" or e.kind=="check" then b.leftTexture1=b:CreateTexture() b.leftTexture1.__atlas=e.kind=="radio" and "common-dropdown-tickradial" or "common-dropdown-ticksquare" b.leftTexture2=b:CreateTexture() end
+		for _,f in ipairs(e.inits) do f(b,e,nil) end
+		if style then STYLED=(STYLED or 0)+#e.inits end
+		walk(e) end end
+	walk(root)
+end
+MenuUtil={CreateRootMenuDescription=function(st) local d=newDesc() d.style=st return d end,
+	CreateContextMenu=function(owner,gen) local d=newDesc() gen(owner,d) runMenu(owner,d,owner.menuMixin) end}
+Menu={PopulateDescription=function(gen,owner,root) gen(owner,root) end,GetManager=function() return {OpenContextMenu=function(_,owner,root) runMenu(owner,root,root.style) return {} end} end}
+proto.__generic.SetupMenu=nil
+
+function proto.GetJustifyH(self) return "LEFT" end function proto.GetJustifyV(self) return "MIDDLE" end
+function proto.GetFontObjectForAlphabet(self,a) return self end
+FAMS=0
+function CreateFontFamily(nm,m) assert(#m==5) for _,x in ipairs(m) do assert(x.file and x.height and x.flags and x.alphabet) end FAMS=FAMS+1 return new("Font",nm) end
+function CreateFont(nm) return new("Font",nm) end
+UIParent = frame("Frame","UIParent"); UIParent.__w,UIParent.__h=1920,1080
+Minimap = frame("Frame","Minimap",UIParent)
+DEFAULT_CHAT_FRAME = {AddMessage=function(_,m) if os.getenv("V") or m:find("fail") then print("CHAT",m) end end}
+for _,k in ipairs{"GameFontNormal","GameFontNormalSmall","GameFontNormalLarge","GameFontHighlight","GameFontHighlightSmall","GameFontHighlightLarge","GameFontDisable","GameFontDisableSmall","ChatFontNormal"} do new("Font",k) end
+UISpecialFrames={} StaticPopupDialogs={} SlashCmdList={}
+POPUPS={}
+function StaticPopup_Show(k) POPUPS[#POPUPS+1]=k end function StaticPopup_Hide(k) POPUPS[#POPUPS+1]="-"..k end
+C_Timer={After=function(t,f) timers[#timers+1]=f end,NewTimer=function(t,f) local c={Cancel=function(s) s.x=true end} timers[#timers+1]=function() if not c.x then f() end end return c end,NewTicker=function() return {Cancel=function() end} end}
+function FLUSH() for _=1,20 do local l=timers timers={} if #l==0 then break end for _,f in ipairs(l) do f() end end end
+tinsert=table.insert wipe=function(t) for k in pairs(t) do t[k]=nil end return t end
+strsplit=function(d,str,n) local out,start={},1 while true do if n and #out==n-1 then out[#out+1]=str:sub(start) break end local i=str:find(d,start,true) if not i then out[#out+1]=str:sub(start) break end out[#out+1]=str:sub(start,i-1) start=i+#d end return unpack(out) end strtrim=function(s) return s end date=os.date time=function() return 1000000 end
+date=function(f,t) return os.date("!"..f,t or 0) end
+GetTime=function() return NOW end
+GetCursorPosition=function() return 0,0 end
+InCombatLockdown=function() return false end
+GetBindingKey=function() end SetBinding=function() end SaveBindings=function() end GetCurrentBindingSet=function() return 1 end
+IsInInstance=function() return false end GetInstanceInfo=function() return "x","none" end
+GetRealZoneText=function() return "Z" end GetZoneText=GetRealZoneText GetSubZoneText=GetRealZoneText GetMinimapZoneText=GetRealZoneText
+UnitName=function() return "Me" end IsInGroup=function() return false end IsInRaid=IsInGroup UnitExists=IsInGroup IsInGuild=IsInGroup
+IsControlKeyDown=IsInGroup IsShiftKeyDown=IsInGroup IsAltKeyDown=IsInGroup
+GetChatWindowInfo=function() end
+C_AddOns={GetAddOnMetadata=function() return "0.2" end}
+local HARNESS_PLUGIN=os.getenv("PLUGIN") and os.getenv("PLUGIN"):match("([^/]+)/*$")
+C_AddOns.IsAddOnLoaded=function(a) return a=="WorthPreparing" or a==HARNESS_PLUGIN end
+C_AddOns.DoesAddOnExist=function(a) return a=="WorthPreparing" or a==HARNESS_PLUGIN end
+C_ChatInfo={InChatMessagingLockdown=function() return false end,SendChatMessage=function() end}
+ChatTypeInfo=setmetatable({},{__index=function() return {r=1,g=1,b=1} end})
+PlaySound=function() end PlaySoundFile=PlaySound
+bit=bit or {band=function(a,b) return 0 end,bor=function() return 0 end,rshift=function() return 0 end,lshift=function() return 0 end}
+function hooksecurefunc(t,k,f) if type(t)=="string" then local o,g=_G[t],k _G[t]=function(...) local r=o(...) g(...) return r end else local o=t[k] rawset(t,k,function(...) local r=o(...) f(...) return r end) end end
+function PanelTemplates_SetNumTabs() end
+function PanelTemplates_SetTab(f,i) f.selectedTab=i end
+function PanelTemplates_UpdateTabs() end
+function PanelTemplates_GetSelectedTab(f) return f.selectedTab end
+geterrorhandler=function() return function(e) print("ERROR",e) ERRORS=(ERRORS or 0)+1 end end
+STANDARD_TEXT_FONT="F"
+ReloadUI=function() end
+
+-- Worth Collecting ------------------------------------------------------------------------------------
+local ROOT = (arg[0]:match("^(.*)/Tools/") or ".") .. "/"
+proto.__generic.UnregisterAllEvents = true
+tContains=function(t,v) for _,x in ipairs(t) do if x==v then return true end end return false end
+FACTION = os.getenv("FACTION") or "Horde"
+DONE = {}
+UnitLevel=function() return 30 end
+UnitFactionGroup=function() return FACTION end
+UnitClass=function() return "C", "WARRIOR", 1 end
+UnitGUID=function() return "Player-1-0001" end
+GetRealmName=function() return "R" end
+GetBuildInfo=function() return "1.60.1", "70755" end
+issecretvalue=function() return false end
+C_QuestLog={IsQuestFlaggedCompleted=function(id) return DONE[id]==true end}
+C_Map={GetBestMapForUnit=function() return 1458 end,GetPlayerMapPosition=function() return {x=0.5,y=0.5} end,
+	GetWorldPosFromMapPos=function(map,pos) return 1,{x=map*10+pos.x*1000,y=pos.y*1000} end,
+	GetMapInfo=function(m) return {name="Map"..m} end,CanSetUserWaypointOnMap=function() return true end,
+	SetUserWaypoint=function(p) WAYPOINT=p end,GetUserWaypoint=function() return WAYPOINT end,ClearUserWaypoint=function() WAYPOINT=nil end}
+CreateVector2D=function(x,y) return {x=x,y=y} end
+UiMapPoint={CreateFromCoordinates=function(m,x,y) return {uiMapID=m,position={x=x,y=y}} end}
+C_SuperTrack={SetSuperTrackedUserWaypoint=function() end}
+OpenWorldMap=function() end
+-- one owned mount (Black Stallion, spell 470), the slime pet missing, no toys
+C_MountJournal={GetMountIDs=function() return {1} end,
+	GetMountInfoByID=function(id) return "Black Stallion",470,1,false,true,0,false,false,nil,false,true,1 end}
+C_PetJournal={GetNumCollectedInfo=function(sp) return 0, 3 end}
+PlayerHasToy=function() return false end
+BAGS={[280612]=1}
+C_Item={GetItemCount=function(id) return BAGS[id] or 0 end}
+GetCVarBool=function() return false end
+
+local function ev(e,...) for _,o in ipairs({unpack(order)}) do local reg=false for _,l in ipairs(o.__log) do if l=="RegisterEvent("..e..")" then reg=true end end if reg and o.__scripts.OnEvent then o.__scripts.OnEvent(o,e,...) end end end
+local ns = {}
+for line in io.lines(ROOT.."WorthCollecting.toc") do
+	if line:match("%.lua%s*$") then
+		local f = line:gsub("%s+$",""):gsub("\\","/")
+		assert(loadfile(ROOT..f))("WorthCollecting", ns)
+	end
+end
+ev("ADDON_LOADED","WorthCollecting")
+ev("PLAYER_LOGIN") FLUSH()
+
+local failures, checks = 0, 0
+local function check(cond, what) checks=checks+1 if not cond then failures=failures+1 print("FAIL: "..what) end end
+local function shownRows() local n=0 for _,o in ipairs(order) do if o.entry and o.__shown then n=n+1 end end return n end
+local function text(fs) return fs and fs.__text or "" end
+
+check(WorthCollectingDB and WorthCollectingDB.settings and WorthCollectingDB.settings.minimapIcon, "saved settings filled in")
+check(_G.WorthCollectingMinimapButton ~= nil, "minimap button made")
+SlashCmdList.WORTHCOLLECTING("")
+local main = _G.WorthCollectingMainWindow
+check(main and main.__shown, "slash opens the main window")
+local missing = shownRows()
+check(missing > 200, "missing list has most collectibles: "..missing)
+local horse
+for _,o in ipairs(order) do if o.entry and o.entry.id==2411 and o.__shown then horse=o end end
+check(horse == nil, "owned Black Stallion hidden under Missing")
+ns.RefreshList()
+-- search
+local search
+for _,o in ipairs(order) do if o.placeholder and o.clear then search=o end end
+search:SetText("slime") search.__scripts.OnTextChanged(search)
+check(shownRows()==1, "search slime finds 1, got "..shownRows())
+search:SetText("undercity") search.__scripts.OnTextChanged(search)
+check(shownRows()>=1, "search matches zones")
+search:SetText("zzzz") search.__scripts.OnTextChanged(search)
+check(shownRows()==0, "nonsense search finds nothing")
+search:SetText("") search.__scripts.OnTextChanged(search)
+
+-- guide
+ns.ShowGuide(275682)
+local gw = _G.WorthCollectingGuideWindow
+local find, act = _G.WorthCollectingFindButton, _G.WorthCollectingActionButton
+check(gw and gw.__shown, "guide window opens")
+check(find:GetAttribute("macrotext1") and find:GetAttribute("macrotext1"):find("/targetexact Boyle",1,true), "step 1 Find targets Boyle")
+check(not act.__shown, "no action on step 1")
+local nextB
+for _,o in ipairs(order) do if o.__parent==gw and o.__fs and o.__fs.__text=="Next" then nextB=o end end
+nextB.__scripts.OnClick(nextB) nextB.__scripts.OnClick(nextB)
+check(act.__shown and act:GetAttribute("macrotext1")=="/targetexact Excitable Slime\n/dance", "step 3 action dances at the slime")
+check(not find.__shown, "no Find on the dance step")
+-- combat: secure changes wait
+InCombatLockdown=function() return true end
+nextB.__scripts.OnClick(nextB)
+check(act:GetAttribute("macrotext1")=="/targetexact Excitable Slime\n/dance", "combat: action kept")
+InCombatLockdown=function() return false end
+ev("PLAYER_REGEN_ENABLED")
+check(find:GetAttribute("macrotext1") and find:GetAttribute("macrotext1"):find("Excitable Slime",1,true) and not act.__shown, "after combat: step 4 applied")
+local savedStep = WorthCollectingDB.characters["Player-1-0001"].steps[275682]
+check(savedStep==4, "progress saved per character GUID: "..tostring(savedStep))
+-- Go
+local go
+for _,o in ipairs(order) do if o.__parent==gw and o.__fs and o.__fs.__text=="Go" then go=o end end
+go.__scripts.OnClick(go)
+check(WAYPOINT and WAYPOINT.uiMapID==1458, "Go sets a waypoint in Undercity")
+-- fun item owned
+check(ns.Ownership.State(280612).have==true, "torch in bags counts as owned")
+check(ns.Ownership.State(2411).have==true and ns.Ownership.State(2411).usable==true, "mount owned and rideable")
+check(ns.Ownership.State(275682).have==false, "slime pet missing")
+-- combat open waits
+gw:Hide()
+InCombatLockdown=function() return true end
+ns.ShowGuide(280612)
+check(not gw.__shown, "combat: guide doesn't open")
+InCombatLockdown=function() return false end
+ev("PLAYER_REGEN_ENABLED")
+check(gw.__shown, "opens after combat")
+-- finished quests move the start on
+DONE[97583]=true WorthCollectingDB.characters["Player-1-0001"].steps[275682]=nil
+ns.ShowGuide(275682)
+check(find:GetAttribute("macrotext1"):find("Excitable Slime",1,true), "slime done: opens on the last step")
+DONE[97583]=nil
+-- debug report
+local report = ns.Debug.Report()
+check(report:find("== Collection ==",1,true) and report:find("Find macro: /cleartarget",1,true), "debug report has sections")
+if os.getenv("V") then print(report) end
+-- Esc list
+local inSpecial = 0 for _,n in ipairs(UISpecialFrames) do if n=="WorthCollectingGuideWindow" then inSpecial=inSpecial+1 end end
+check(inSpecial==1, "guide window in UISpecialFrames once out of combat: "..inSpecial)
+print(("%d UI checks, %d failed%s"):format(checks, failures, ERRORS and (", "..ERRORS.." errors") or ""))
+os.exit(failures==0 and 0 or 1)

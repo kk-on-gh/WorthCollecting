@@ -1,0 +1,151 @@
+-- All UI text in one place.
+local _, ns = ...
+local D = ns.Data
+
+local L = {
+	TITLE = "Worth Collecting",
+	SEARCH = "Search names, sources, zones",
+	KIND_ALL = "All",
+	KINDS = { mount = "Mounts", pet = "Pets", toy = "Toys", fun = "Fun items" },
+	KIND_ONE = { mount = "Mount", pet = "Pet", toy = "Toy", fun = "Fun item" },
+	STATE_MISSING = "Missing",
+	STATE_HAVE = "Have",
+	STATE_ALL = "All",
+	COUNT = "%d of %d",
+	CLEAR = "Clear filters",
+	EMPTY_FILTERED = "Nothing matches. Try another search, or clear the filters.",
+	EMPTY_ALL_HAVE = "You have everything in this list.",
+	HAVE = "Have",
+	HAVE_COUNT = "Have %d",
+	MISSING = "Missing",
+	UNKNOWN = "Not in your journal",
+	CANT_RIDE = "Owned, can't ride on this character",
+	ONLY = "%s only",
+	WAYS = { quest = "Quest", vendor = "Vendor", drop = "Drop", object = "Found in the world", container = "Inside another item" },
+	NO_SOURCE = "Source not known yet",
+	IN_ZONE = "%s in %s",
+	FUN_KINDS = { keep = "Keep one", stock = "Used up", key = "Opens something else" },
+
+	STEP_OF = "Step %d of %d",
+	PREV = "Back",
+	NEXT = "Next",
+	GO = "Go",
+	GO_TIP = "Sets a waypoint to the nearest spot.",
+	FIND = "Find",
+	FIND_TIP = "Targets %s, marks it and pings it. It has to be close enough to see.",
+	UNCONFIRMED = "Not yet confirmed",
+	AFTER = "Once you have it",
+	NO_STEPS = "No steps for this one yet.",
+	DONE = "Done",
+	REPEATABLE = "Repeatable.",
+	SPOTS = "%s, %d spots",
+	SPOT = "%s %.1f, %.1f",
+	COMBAT_WAIT = "Opens when combat ends.",
+	ORIGIN = "Item data from ForeverDB %s.",
+
+	STEPS = {
+		buy = "Buy %s from %s",
+		buyNobody = "Buy %s",
+		kill = "Kill %s",
+		loot = "Loot %s",
+		open = "Open %s",
+		quest = "Quest: %s",
+		questFrom = "Quest: %s, from %s",
+		handIn = "Hand in to %s",
+		find = "Find %s",
+		use = "Use %s",
+		action = "%s at %s",
+	},
+	CHANCE = "%s%% drop chance",
+	CHANCE_UNKNOWN = "drop chance not known",
+	ALSO_FROM = "Also from %s",
+	ACTIONS = {
+		dance = "Dance", wave = "Wave", hug = "Hug", kiss = "Kiss", cheer = "Cheer", bow = "Bow",
+		salute = "Salute", roar = "Roar", flex = "Flex", pet = "Pet", sit = "Sit", sleep = "Sleep",
+	},
+
+	MENU_OPEN = "Open Window",
+	MINIMAP_COUNTS = "Missing %d of %d",
+}
+ns.L = L
+
+function ns.ItemName(id)
+	local item = D.Item(id)
+	if item and item.n then
+		return item.n
+	end
+	local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+	return name or ("item " .. id)
+end
+
+function ns.MapName(map)
+	if not map then
+		return nil
+	end
+	local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(map)
+	return info and info.name or D.MapName(map) or ("map " .. map)
+end
+
+local function chanceText(chance)
+	if not chance or chance <= 0 then
+		return L.CHANCE_UNKNOWN
+	end
+	local pct = chance / 100
+	return L.CHANCE:format(pct >= 10 and string.format("%d", pct + 0.5) or string.format("%.1f", pct))
+end
+
+-- main line of a step, plus an optional second line
+function ns.StepText(step)
+	local S = L.STEPS
+	local who = step.who and step.who.name
+	local t = step.type
+	if t == "buy" then
+		return who and S.buy:format(ns.ItemName(step.item), who) or S.buyNobody:format(ns.ItemName(step.item))
+	elseif t == "kill" or t == "loot" then
+		local extra = chanceText(step.chance)
+		local others = {}
+		for _, o in ipairs(step.others or {}) do
+			others[#others + 1] = o.name
+		end
+		if #others > 0 then
+			extra = extra .. ". " .. L.ALSO_FROM:format(table.concat(others, ", "))
+		end
+		return S[t]:format(who or "?"), extra
+	elseif t == "open" then
+		return S.open:format(ns.ItemName(step.item))
+	elseif t == "quest" then
+		local q = D.Quest(step.quest)
+		local name = (q and q.n) or ("#" .. tostring(step.quest))
+		local main = who and S.questFrom:format(name, who) or S.quest:format(name)
+		local extra = {}
+		if step.to then
+			extra[#extra + 1] = S.handIn:format(step.to.name)
+		end
+		if step.repeatable then
+			extra[#extra + 1] = L.REPEATABLE
+		end
+		return main, #extra > 0 and table.concat(extra, " ") or nil
+	elseif t == "find" then
+		return S.find:format(who or "?")
+	elseif t == "use" then
+		return S.use:format(ns.ItemName(step.item))
+	elseif t == "action" then
+		return S.action:format(L.ACTIONS[step.action] or step.action, who or "?")
+	end
+	return step.text or ""
+end
+
+function ns.WhereText(target)
+	if not (target and target.map) then
+		return nil
+	end
+	local zone = ns.MapName(target.map)
+	local spots = target.spots
+	if not spots or #spots < 2 then
+		return zone
+	end
+	if #spots == 2 then
+		return L.SPOT:format(zone, spots[1] / 10, spots[2] / 10)
+	end
+	return L.SPOTS:format(zone, #spots / 2)
+end

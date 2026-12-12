@@ -1,0 +1,102 @@
+local _, ns = ...
+local L, D = ns.L, ns.Data
+
+BINDING_HEADER_WORTHCOLLECTING = L.TITLE
+BINDING_NAME_WORTHCOLLECTING_TOGGLE = "Open or close the window"
+_G["BINDING_NAME_CLICK WorthCollectingFindButton:LeftButton"] = "Find (guide window)"
+_G["BINDING_NAME_CLICK WorthCollectingActionButton:LeftButton"] = "Action (guide window)"
+
+local function refresh()
+	ns.RefreshList()
+	ns.RefreshGuide()
+end
+
+local queued
+local function soon()
+	if queued then
+		return
+	end
+	queued = true
+	C_Timer.After(1, function()
+		queued = false
+		ns.Ownership.RecordBags()
+		refresh()
+	end)
+end
+
+local function debugCounts(line)
+	line("Data: ForeverDB ", D.Version() or "?")
+	local byKind, have, unknown = {}, 0, 0
+	for _, id in ipairs(D.Collectibles()) do
+		local k = D.Item(id).k
+		byKind[k] = (byKind[k] or 0) + 1
+		local state = ns.Ownership.State(id)
+		if state.have then
+			have = have + 1
+		elseif state.have == nil then
+			unknown = unknown + 1
+		end
+	end
+	line("Collectibles: ", byKind.mount or 0, " mounts, ", byKind.pet or 0, " pets, ", byKind.toy or 0, " toys, ",
+		byKind.fun or 0, " fun items. Have ", have, ", unknown ", unknown)
+	local notes = 0
+	for _ in pairs(ns.Notes or {}) do
+		notes = notes + 1
+	end
+	line("Curated notes: ", notes)
+	local chars = 0
+	for _ in pairs(ns.db and ns.db.characters or {}) do
+		chars = chars + 1
+	end
+	line("Characters seen: ", chars)
+end
+
+local function debugGuide(line)
+	local find = _G[ns.name .. "FindButton"]
+	local action = _G[ns.name .. "ActionButton"]
+	line("Find macro: ", find and (tostring(find:GetAttribute("macrotext1")):gsub("\n", " / ")) or "not built")
+	line("Action macro: ", action and (tostring(action:GetAttribute("macrotext1")):gsub("\n", " / ")) or "not built")
+	local spot, backend = ns.Waypoints.Current()
+	line("Waypoint: ", spot and string.format("map %s %.3f,%.3f via %s", spot.mapID, spot.x, spot.y, tostring(backend)) or "none")
+end
+
+ns.kit.title = L.TITLE
+ns.kit.savedVariable = "WorthCollectingDB"
+ns.kit.icon = "Interface\\Icons\\INV_Box_PetCarrier_01"
+ns.kit.slash = { "/wcollect", "/wcol" }
+ns.kit.onClick = function() ns.ToggleMainWindow() end
+ns.kit.menu = function(root)
+	root:CreateButton(L.MENU_OPEN, function() ns.ShowMainWindow() end)
+end
+ns.kit.tooltip = function(tt)
+	local missing, total = ns.MissingCounts()
+	tt:AddLine(L.MINIMAP_COUNTS:format(missing, total), 1, 1, 1)
+	tt:AddLine(" ")
+end
+ns.kit.debug = { { "Collection", debugCounts }, { "Guide", debugGuide } }
+ns.kit.onSlash = function(msg)
+	local cmd, rest = (msg or ""):match("^(%S*)%s*(.-)$")
+	cmd = (cmd or ""):lower()
+	if cmd == "debug" then
+		ns.ShowDebug()
+	elseif cmd == "guide" and tonumber(rest) then
+		ns.ShowGuide(tonumber(rest))
+	else
+		ns.ToggleMainWindow()
+	end
+end
+
+ns.kit.onLogin = function()
+	local f = CreateFrame("Frame")
+	for _, event in ipairs({ "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "NEW_MOUNT_ADDED", "NEW_PET_ADDED", "NEW_TOY_ADDED",
+		"TOYS_UPDATED", "COMPANION_LEARNED", "PLAYER_ENTERING_WORLD" }) do
+		pcall(f.RegisterEvent, f, event)
+	end
+	f:SetScript("OnEvent", function(_, event)
+		if event == "NEW_MOUNT_ADDED" then
+			ns.Ownership.Forget()
+		end
+		soon()
+	end)
+	soon()
+end
