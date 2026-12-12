@@ -1,0 +1,14 @@
+# Fun items: not in any journal, but worth collecting. One item ID per line, name after #.
+# Items with an entry in Notes.lua are included anyway.
+211527  # Cozy Sleeping Bag
+280612  # Night Watchman's Torch
+8529    # Noggenfogger Elixir
+6657    # Savory Deviate Delight
+18258   # Gordok Ogre Suit
+21151   # Rumsey Rum Black Label
+241190  # Bird Whistle
+253259  # Cool Heat
+253260  # Miniature Morphologic Mimic Encabulator
+269000  # SI:7 Disguise Kit
+274616  # Aetherstill Spirits
+284163  # Scarlet Hearthstone

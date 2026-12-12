@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+"""Build Data/Sources.lua from an installed ForeverDB (GPL-3).
+
+usage: python3 Tools/extract.py <AddOns dir>
+Reads ForeverDB and ForeverDB_Full, keeps only what Worth Collecting needs,
+and writes it in our own named-field schema.
+"""
+import glob
+import os
+import re
+import shutil
+import sys
+from collections import defaultdict
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+OUT = os.path.join(ROOT, "Data", "Sources.lua")
+LICENSES = os.path.join(ROOT, "Data", "Licenses")
+FUN_LIST = os.path.join(ROOT, "Data", "fun-items.txt")
+NOTES = os.path.join(ROOT, "Data", "Notes.lua")
+
+CHAIN_DEPTH = 15
+ALLIANCE_BIT, HORDE_BIT = 1 << 32, 1 << 33
+QUESTIE_ALLIANCE, QUESTIE_HORDE = 77, 178
+LUA_KEYWORDS = set("and break do else elseif end false for function if in local nil not or repeat return then true until while".split())
+
+
+def load(addons):
+    """Return {source: {table: {key: raw value text}}} for 'core' and 'full'."""
+    out = {}
+    for src, folder in (("core", "ForeverDB"), ("full", "ForeverDB_Full")):
+        tables = defaultdict(dict)
+        files = sorted(glob.glob(os.path.join(addons, folder, "*.lua")))
+        if not files and src == "core":
+            sys.exit(f"no ForeverDB found in {addons}")
+        for f in files:
+            cur = None
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    m = re.match(r";\(function\(\) local t = D\.(\w+)", line)
+                    if m:
+                        cur = m.group(1)
+                        continue
+                    if cur:
+                        m = re.match(r't\[("?[^\]]+?"?)\]=(.*)$', line.rstrip("\n"))
+                        if m:
+                            tables[cur][m.group(1).strip('"')] = m.group(2)
+        out[src] = tables
+    return out
+
+
+class LuaParser:
+    """Just enough Lua literal parsing for ForeverDB rows."""
+
+    def __init__(self, s):
+        self.s, self.i = s, 0
+
+    def ws(self):
+        while self.i < len(self.s) and self.s[self.i] in " \t\r\n":
+            self.i += 1
+
+    def value(self):
+        self.ws()
+        c = self.s[self.i]
+        if c == "{":
+            return self.table()
+        if c == '"':
+            return self.string()
+        m = re.compile(r"-?\d+(\.\d+)?(e-?\d+)?").match(self.s, self.i)
+        if m:
+            self.i = m.end()
+            t = m.group(0)
+            return float(t) if ("." in t or "e" in t) else int(t)
+        for word, val in (("nil", None), ("true", True), ("false", False)):
+            if self.s.startswith(word, self.i):
+                self.i += len(word)
+                return val
+        raise ValueError(f"bad value at {self.i}: {self.s[self.i:self.i+30]!r}")
+
+    def string(self):
+        self.i += 1
+        buf = []
+        while self.s[self.i] != '"':
+            if self.s[self.i] == "\\":
+                self.i += 1
+                esc = self.s[self.i]
+                buf.append({"n": "\n", "t": "\t"}.get(esc, esc))
+            else:
+                buf.append(self.s[self.i])
+            self.i += 1
+        self.i += 1
+        return "".join(buf)
+
+    def table(self):
+        self.i += 1
+        arr, hsh = [], {}
+        while True:
+            self.ws()
+            if self.s[self.i] == "}":
+                self.i += 1
+                break
+            if self.s[self.i] == "[":
+                self.i += 1
+                k = self.value()
+                self.ws()
+                self.i += 2  # ]=
+                hsh[k] = self.value()
+            else:
+                m = re.compile(r"([A-Za-z_]\w*)\s*=").match(self.s, self.i)
+                if m and not self.s.startswith(("nil", "true", "false"), self.i):
+                    self.i = m.end()
+                    hsh[m.group(1)] = self.value()
+                else:
+                    arr.append(self.value())
+            self.ws()
+            if self.s[self.i] == ",":
+                self.i += 1
+        if hsh and not arr:
+            return hsh
+        if hsh:
+            for idx, v in enumerate(arr, 1):
+                hsh[idx] = v
+            return hsh
+        return arr
+
+
+def parse(text):
+    return LuaParser(text).value() if text is not None else None
+
+
+def field(row, n):
+    """1-based field of a parsed positional row, or None."""
+    if isinstance(row, list) and len(row) >= n:
+        return row[n - 1]
+    if isinstance(row, dict):
+        return row.get(n)
+    return None
+
+
+def faction_of(mask):
+    if not mask:
+        return None
+    if mask & ALLIANCE_BIT and not mask & HORDE_BIT:
+        return "A"
+    if mask & HORDE_BIT and not mask & ALLIANCE_BIT:
+        return "H"
+    low = mask & 0xFFFFFFFF
+    a, h = bool(low & QUESTIE_ALLIANCE), bool(low & QUESTIE_HORDE)
+    if a and not h:
+        return "A"
+    if h and not a:
+        return "H"
+    return None
+
+
+def read_id_list(path):
+    ids = []
+    if os.path.exists(path):
+        for line in open(path, encoding="utf-8"):
+            m = re.match(r"\s*(\d+)", line)
+            if m:
+                ids.append(int(m.group(1)))
+    return ids
+
+
+def notes_ids(path):
+    if not os.path.exists(path):
+        return []
+    return [int(x) for x in re.findall(r"^\s*\[(\d+)\]\s*=\s*\{", open(path, encoding="utf-8").read(), re.M)]
+
+
+def lua(v):
+    if v is None:
+        return "nil"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+    if isinstance(v, list):
+        return "{" + ",".join(lua(x) for x in v) + "}"
+    if isinstance(v, dict):
+        parts = []
+        for k, x in v.items():
+            if x is None:
+                continue
+            plain = isinstance(k, str) and re.match(r"^[A-Za-z_]\w*$", k) and k not in LUA_KEYWORDS
+            key = k if plain else f"[{lua(k)}]"
+            parts.append(f"{key}={lua(x)}")
+        return "{" + ",".join(parts) + "}"
+    raise TypeError(type(v))
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    addons = sys.argv[1]
+    db = load(addons)
+    core, full = db["core"], db["full"]
+
+    def row(table, key, prefer="core"):
+        key = str(key)
+        order = (core, full) if prefer == "core" else (full, core)
+        for src in order:
+            if key in src.get(table, {}):
+                return parse(src[table][key])
+        return None
+
+    toc = open(os.path.join(addons, "ForeverDB", "ForeverDB.toc"), encoding="utf-8").read()
+    version = re.search(r"## Version:\s*(\S+)", toc).group(1)
+
+    # companion creatures: their spots are where players had the pet out
+    companions = set()
+    species_item = {}
+    for sid, text in core["bpet"].items():
+        creature = field(parse(text), 1)
+        if creature:
+            companions.add(int(creature))
+    for cid, text in core.get("ctype", {}).items():
+        if "Non-combat Pet" in text:
+            companions.add(int(cid))
+    for sid, text in core["bpitem"].items():
+        for it in parse(text) or []:
+            species_item[int(it)] = int(sid)
+
+    kinds = {}
+    for key, text in core["item"].items():
+        r = parse(text)
+        cls, sub = field(r, 5), field(r, 6)
+        if cls == 15 and sub == 5:
+            kinds[int(key)] = "mount"
+        elif cls == 15 and sub == 2:
+            kinds[int(key)] = "pet"
+    for key in core["toy"]:
+        kinds[int(key)] = "toy"
+    for it in species_item:
+        kinds.setdefault(it, "pet")
+    fun = set(read_id_list(FUN_LIST)) | set(notes_ids(NOTES))
+    for it in fun:
+        kinds.setdefault(it, "fun")
+
+    items, quests, npcs, objs = {}, {}, {}, {}
+    need_items = set(kinds)
+    quest_ids, npc_ids, obj_ids = set(), set(), set()
+
+    def pairs_of(v):
+        v = v or []
+        return [(int(v[i]), v[i + 1] if i + 1 < len(v) else 0) for i in range(0, len(v), 2)]
+
+    def item_sources(iid):
+        out = {}
+        sellers = set(int(x) for x in (row("vend", iid) or []))
+        d = [(n, c) for n, c in pairs_of(row("drop", iid)) if not (c == 0 and n in sellers)]
+        if d:
+            out["drop"] = [[n, c] for n, c in d]
+            npc_ids.update(n for n, _ in d)
+        d = row("odrop", iid)
+        if d:
+            out["odrop"] = [[o, c] for o, c in pairs_of(d)]
+            obj_ids.update(o for o, _ in pairs_of(d))
+        d = row("idrop", iid)
+        if d:
+            out["idrop"] = [[i, c] for i, c in pairs_of(d)]
+        d = row("vend", iid)
+        if d:
+            out["vend"] = [int(x) for x in d]
+            npc_ids.update(out["vend"])
+        d = row("rew", iid)
+        if d:
+            out["rew"] = [int(x) for x in d]
+            quest_ids.update(out["rew"])
+        d = row("start", iid)
+        if d:
+            out["starts"] = d if isinstance(d, int) else field(d, 1)
+        if str(iid) in core.get("world", {}):
+            out["world"] = True
+        return out
+
+    # quests: rewards, then prerequisites, then items the quests need
+    pending = list(need_items)
+    seen_items = set()
+    depth = 0
+    while pending and depth < CHAIN_DEPTH:
+        depth += 1
+        for iid in pending:
+            if iid in seen_items:
+                continue
+            seen_items.add(iid)
+            r = row("item", iid)
+            if not r:
+                continue
+            entry = {"n": field(r, 1), "q": field(r, 2), "icon": field(r, 8)}
+            if iid in kinds:
+                entry["k"] = kinds[iid]
+            if iid in species_item:
+                entry["sp"] = species_item[iid]
+            entry.update(item_sources(iid))
+            eff = row("ieff", iid)
+            if eff and isinstance(field(eff, 1), list):
+                entry["spell"] = field(field(eff, 1), 1)
+            price = row("iprice", iid)
+            if entry.get("vend") and price and field(price, 1):
+                entry["cost"] = field(price, 1)
+            for container, _ in entry.get("idrop", []):
+                if container not in seen_items:
+                    need_items.add(container)
+            items[iid] = entry
+        frontier = set(quest_ids) - set(quests)
+        extra_items = set()
+        while frontier:
+            nxt = set()
+            for qid in frontier:
+                q = row("quest", qid)
+                x = row("qx", qid) or []
+                if not q and not x:
+                    continue
+                entry = {"n": field(q, 1), "lvl": field(q, 2), "min": field(q, 3)}
+                fac = faction_of(field(x, 1))
+                if fac:
+                    entry["fac"] = fac
+                # Questie's preQuestSingle (any one) and preQuestGroup (all)
+                pre_any = field(x, 3)
+                if pre_any:
+                    entry["pre"] = [int(p) for p in pre_any]
+                    nxt.update(entry["pre"])
+                pre_all = field(x, 4)
+                if pre_all:
+                    entry["preAll"] = [int(p) for p in pre_all]
+                    nxt.update(entry["preAll"])
+                if field(x, 7):
+                    entry["next"] = field(x, 7)
+                need = field(x, 10)
+                if need:
+                    entry["needs"] = [int(i) for i in need]
+                    extra_items.update(entry["needs"])
+                if field(x, 11) is not None:
+                    entry["zone"] = field(x, 11)
+                if field(x, 13) == 1:
+                    entry["repeatable"] = True
+                if str(qid) in core.get("qnoclient", {}):
+                    entry["hidden"] = True
+                for tname, key in (("qg", "from"), ("qe", "to")):
+                    g = row(tname, qid)
+                    if g:
+                        entry[key] = list(g)
+                        for ref in g:
+                            (npc_ids if ref[0] == "c" else obj_ids).add(int(ref[1:]))
+                quests[qid] = entry
+            nxt -= set(quests)
+            frontier = nxt
+        pending = [i for i in (need_items | extra_items) if i not in seen_items]
+        need_items |= extra_items
+
+    maps_used = set()
+
+    def spots(ref):
+        s = row("spm", ref) or row("spz", ref, prefer="full")
+        if not isinstance(s, dict):
+            return None
+        out = {}
+        for m, coords in s.items():
+            if isinstance(m, int) and coords:
+                out[m] = [int(c) for c in coords]
+                maps_used.add(m)
+        return out or None
+
+    for nid in sorted(npc_ids):
+        r = row("npc", nid)
+        if not r:
+            continue
+        entry = {"n": field(r, 1), "sub": field(r, 2)}
+        fac = row("nfac", nid)
+        if fac:
+            entry["fac"] = fac
+        if nid in companions:
+            entry["pet"] = True
+        else:
+            entry["at"] = spots(f"c{nid}")
+        npcs[nid] = entry
+    for oid in sorted(obj_ids):
+        r = row("obj", oid)
+        if not r:
+            continue
+        name = r if isinstance(r, str) else field(r, 1)
+        objs[oid] = {"n": name, "at": spots(f"o{oid}")}
+
+    maps = {}
+    for mid in sorted(maps_used):
+        r = row("umap", mid)
+        if r:
+            maps[mid] = field(r, 1)
+
+    holidays = {}
+    for hid, text in core.get("hol", {}).items():
+        name = field(parse(text), 1)
+        if name:
+            holidays[int(hid)] = name
+
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT, "w", encoding="utf-8", newline="\n") as fh:
+        w = fh.write
+        w("-- Generated by Tools/extract.py from ForeverDB " + version + " (GPL-3.0). Do not edit.\n")
+        w("-- ForeverDB: https://github.com/foreverfraddons/forever-db, by Fatedfr. Its sources and\n")
+        w("-- their licences are listed in Data/Licenses/LICENSE-DATA.txt.\n")
+        w("-- items: n name, q quality, k kind, sp pet species, drop/odrop {{npc or object, chance per 10000}},\n")
+        w("--   idrop {{container item, chance}}, vend {npcs}, rew {quests}, cost copper, spell on use\n")
+        w("-- quests: pre any one of, preAll all of, needs items, from/to givers and enders (c npc, o object)\n")
+        w("-- npcs/objects: at {[uiMap]={x,y,x,y,...}} on a 0-1000 scale; pet = companion creature, no spots\n")
+        w("local _, ns = ...\n")
+        w("local S = {}\nns.Sources = S\n")
+        w(f'S.version = {lua(version)}\n')
+        for name, tbl in (("items", items), ("quests", quests), ("npcs", npcs), ("objects", objs)):
+            w(f"S.{name} = {{\n")
+            for k in sorted(tbl):
+                w(f"\t[{k}]={lua(tbl[k])},\n")
+            w("}\n")
+        w("S.maps = " + lua(maps) + "\n")
+        w("S.holidays = " + lua(holidays) + "\n")
+
+    os.makedirs(LICENSES, exist_ok=True)
+    for f in glob.glob(os.path.join(addons, "ForeverDB", "LICENSE-*.txt")):
+        if not f.endswith("LICENSE-GPL.txt"):
+            shutil.copy(f, LICENSES)
+
+    size = os.path.getsize(OUT)
+    counts = {k: 0 for k in ("mount", "pet", "toy", "fun")}
+    for e in items.values():
+        if e.get("k") in counts:
+            counts[e["k"]] += 1
+    print(f"ForeverDB {version}: {len(items)} items ({counts}), {len(quests)} quests, "
+          f"{len(npcs)} npcs, {len(objs)} objects, {len(maps)} maps -> {size/1024:.0f} KB")
+
+
+if __name__ == "__main__":
+    main()

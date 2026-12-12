@@ -1,0 +1,121 @@
+-- Headless checks for the data and step builder. Lua 5.1.
+-- usage (from the addon folder): lua5.1 Tools/harness.lua
+local ROOT = (arg[0]:match("^(.*)/Tools/") or ".") .. "/"
+local FILES = { "Core/Namespace.lua", "Data/Sources.lua", "Data/Notes.lua", "Source/Data.lua", "Guide/Steps.lua" }
+
+local faction = "Horde"
+function UnitFactionGroup()
+	return faction
+end
+
+local ns = {}
+for _, f in ipairs(FILES) do
+	local chunk = assert(loadfile(ROOT .. f))
+	chunk("WorthCollecting", ns)
+end
+
+local failures, checks = 0, 0
+local function check(cond, what)
+	checks = checks + 1
+	if not cond then
+		failures = failures + 1
+		print("FAIL: " .. what)
+	end
+end
+
+local function find(steps, pred)
+	for i, s in ipairs(steps) do
+		if pred(s) then
+			return s, i
+		end
+	end
+end
+
+local function show(guide)
+	print(("%s (%s)%s"):format(guide.name, guide.kind or "?", guide.onlyFor and (" only " .. guide.onlyFor) or ""))
+	for i, s in ipairs(guide.steps) do
+		local who = s.who and s.who.name or ""
+		local where = s.who and s.who.map and (" @" .. s.who.map .. " x" .. #(s.who.spots or {}) / 2) or ""
+		print(("  %d. %s %s%s%s%s%s"):format(i, s.type, s.quest or s.item or s.action or "", who ~= "" and (" " .. who) or "", where,
+			s.find and " [Find]" or "", s.tip and (ns.Steps.Unconfirmed(s) and " (tip, unconfirmed)" or " (tip)") or ""))
+	end
+end
+
+local VERBOSE = os.getenv("VERBOSE")
+local function build(id, fac)
+	faction = fac
+	local g = ns.Steps.Build(id)
+	if VERBOSE then
+		show(g)
+	end
+	return g
+end
+
+-- Excitable Slime, Horde
+local g = build(275682, "Horde")
+check(g and not g.onlyFor, "slime: Horde can get it")
+local buy, iBuy = find(g.steps, function(s) return s.type == "buy" and s.item == 278265 end)
+check(buy and buy.who and buy.who.id == 4612 and buy.who.map == 1458, "slime: buy sludge from Boyle in Undercity")
+check(buy and buy.find == "Boyle", "slime: Boyle has a Find button")
+local seek, iFind = find(g.steps, function(s) return s.type == "find" end)
+check(seek and seek.who.id == 269452 and seek.who.map == 1458, "slime: find the canal slime 269452 in Undercity")
+check(seek and seek.who.spots and #seek.who.spots == 12, "slime: 6 canal spots")
+check(seek and not seek.who.pet, "slime: not the companion creature")
+local dance, iDance = find(g.steps, function(s) return s.type == "action" end)
+check(dance and dance.action == "dance" and dance.who.name == "Excitable Slime" and not dance.find, "slime: dance action, no Find on it")
+local q, iQuest = find(g.steps, function(s) return s.type == "quest" end)
+check(q and q.quest == 97583 and q.hidden and q.repeatable, "slime: WRIGGLE. 97583, hidden and repeatable")
+check(iBuy and iFind and iDance and iQuest and iBuy < iFind and iFind < iDance and iDance < iQuest, "slime: buy, find, dance, quest in order")
+check(#g.steps == 4, "slime: exactly 4 steps, got " .. #g.steps)
+check(ns.Steps.Unconfirmed(g.steps[1]), "slime: tips show as not yet confirmed")
+for _, s in ipairs(g.steps) do
+	check(not (s.who and s.who.map == 1411), "slime: no Durotar spots")
+end
+
+-- Excitable Slime, Alliance
+g = build(275682, "Alliance")
+check(g.onlyFor == "H", "slime: Alliance sees Horde only")
+
+-- Night Watchman's Torch
+g = build(280612, "Alliance")
+seek = find(g.steps, function(s) return s.type == "find" end)
+check(seek and seek.who.id == 271866 and seek.who.map == 1431, "torch: find the dead guard in Duskwood")
+check(seek and seek.who.spots and #seek.who.spots == 18, "torch: 9 guard spots")
+q, iQuest = find(g.steps, function(s) return s.type == "quest" end)
+check(q and q.quest == 99267 and iQuest == 2, "torch: Alliance quest 99267 after the find step")
+check(g.kind == "key", "torch: kind key")
+g = build(280612, "Horde")
+q = find(g.steps, function(s) return s.type == "quest" end)
+check(q and q.quest == 98372, "torch: Horde gets 98372")
+
+-- Cozy Sleeping Bag
+local CHAIN = { Horde = { 79007, 79192, 79980, 79974, 79975, 79976 }, Alliance = { 79008, 79192, 79980, 79974, 79975, 79976 } }
+local START_MAP = { Horde = 1413, Alliance = 1436 }
+for fac, chain in pairs(CHAIN) do
+	g = build(211527, fac)
+	local got = {}
+	for _, s in ipairs(g.steps) do
+		if s.type == "quest" then
+			got[#got + 1] = s.quest
+		end
+	end
+	check(table.concat(got, ",") == table.concat(chain, ","), "bag: " .. fac .. " chain " .. table.concat(got, ","))
+	check(g.steps[1].who and g.steps[1].who.map == START_MAP[fac], "bag: " .. fac .. " starts on map " .. START_MAP[fac])
+	check(g.steps[#g.steps].tip ~= nil, "bag: curated tip on the last quest")
+	local vendor = find(g.ways, function(w) return w.kind == "vendor" end)
+	check(vendor and vendor.steps[1].who.id == 214954 and vendor.steps[1].who.map == 1434, "bag: Rix Xizzix sells it in STV")
+end
+
+-- every collectible builds without error
+local built = 0
+for _, id in ipairs(ns.Data.Collectibles()) do
+	for _, fac in ipairs({ "Alliance", "Horde" }) do
+		faction = fac
+		local ok, err = pcall(ns.Steps.Build, id)
+		check(ok, "build " .. id .. " " .. fac .. ": " .. tostring(err))
+		built = built + 1
+	end
+end
+
+print(("%d checks, %d failed (%d guides built)"):format(checks, failures, built))
+os.exit(failures == 0 and 0 or 1)

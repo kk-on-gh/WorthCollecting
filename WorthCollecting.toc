@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Worth Collecting
+## Notes: Mounts, pets, toys and fun items you're missing, with a step-by-step guide to each.
+## Author: Malice
+## Version: 0.1-dev
+## Group: WorthCollecting
+## SavedVariables: WorthCollectingDB
+## X-License: GPL-3.0
+
+Core/Namespace.lua
+Data/Sources.lua
+Data/Notes.lua
+Source/Data.lua
+Guide/Steps.lua
