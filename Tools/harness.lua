@@ -133,10 +133,28 @@ for _, fac in ipairs({ "H", "A" }) do
 		"jubling " .. fac .. ": buy from Plugger inside Blackrock Depths, both entrances, curated where")
 	check(j.steps[2].type == "quest" and j.steps[2].quest == 7946 and j.steps[2].who.name == "Morja", "jubling " .. fac .. ": quest from Morja")
 end
+-- made by a spell: crafted with a recipe, or combined from another item
+local sq = ns.Steps.Build(4401, "H")
+local last, learn = sq.steps[#sq.steps], sq.steps[#sq.steps - 1]
+check(sq.way.kind == "craft" and last.type == "craft" and last.skill == 202 and last.rank == 75 and #last.reag == 4,
+	"squirrel: crafted with Engineering 75, 4 reagents")
+check(learn.type == "use" and learn.item == 4408 and learn.learn == 3928, "squirrel: learn from the schematic first")
+local main, extra = ns.StepText(last)
+check(main == "Make Mechanical Squirrel Box with Engineering (skill 75)" and extra and extra:find("^Needs 2 "), "squirrel: craft step text: " .. tostring(main))
+local al = ns.Steps.Build(279471, "H")
+local use = al.steps[#al.steps]
+check(al.way.kind == "combine" and use.type == "use" and use.item == 279450 and use.count == 6 and use.makes == 279471,
+	"alcaz: use 6 of item 279450 to make it")
+check(ns.StepText(use):find("once you have 6", 1, true), "alcaz: says how many")
 -- curated notes use only fields the addon reads
 local STEP_FIELDS = { buy = 1, quest = 1, find = 1, map = 1, action = 1, target = 1, use = 1, wait = 1, tip = 1, verified = 1, done = 1, where = 1 }
-local DONE_FIELDS = { quest = 1, item = 1, count = 1, aura = 1, target = 1, heard = 1, from = 1, manual = 1 }
+local DONE_FIELDS = { quest = 1, item = 1, count = 1, aura = 1, known = 1, target = 1, heard = 1, from = 1, manual = 1 }
+local NOTE_FIELDS = { steps = 1, after = 1, sources = 1, kind = 1, source = 1, verified = 1 }
 for itemId, note in pairs(ns.Notes) do
+	for k in pairs(note) do
+		check(NOTE_FIELDS[k], ("note %d: unknown field %s"):format(itemId, tostring(k)))
+	end
+	check(note.source == nil or note.source == "promo", ("note %d: source is \"promo\" or nothing"):format(itemId))
 	for i, c in ipairs(note.steps or {}) do
 		for k in pairs(c) do
 			check(STEP_FIELDS[k], ("note %d step %d: unknown field %s"):format(itemId, i, tostring(k)))

@@ -18,6 +18,7 @@ OUT = os.path.join(ROOT, "Data", "Sources.lua")
 LICENSES = os.path.join(ROOT, "Data", "Licenses")
 FUN_LIST = os.path.join(ROOT, "Data", "fun-items.txt")
 NOTES = os.path.join(ROOT, "Data", "Notes.lua")
+RESEARCH = os.path.join(ROOT, "RESEARCH.md")
 
 CHAIN_DEPTH = 15
 LEARN_SPELL = 55884
@@ -170,6 +171,12 @@ def notes_ids(path):
     return [int(x) for x in re.findall(r"^\s*\[(\d+)\]\s*=\s*\{", open(path, encoding="utf-8").read(), re.M)]
 
 
+def money(copper):
+    g, rest = divmod(int(copper), 10000)
+    sv, c = divmod(rest, 100)
+    return " ".join(f"{n}{u}" for n, u in ((g, "g"), (sv, "s"), (c, "c")) if n) or "0c"
+
+
 def lua(v):
     if v is None:
         return "nil"
@@ -245,6 +252,56 @@ def main():
     need_items = set(kinds)
     quest_ids, npc_ids, obj_ids = set(), set(), set()
 
+    # made by a spell: a profession recipe (skill line in sla) or another item's use effect
+    made_by = defaultdict(set)
+    for src in (core, full):
+        for spell, text in src.get("smake", {}).items():
+            made_by[int(parse(text))].add(int(spell))
+    use_of, teaches = defaultdict(set), defaultdict(set)
+    for iid, text in core.get("ieff", {}).items():
+        for effect in parse(text) or []:
+            spell, trigger = field(effect, 1), field(effect, 2)
+            if isinstance(spell, int):
+                if trigger == 0:
+                    use_of[spell].add(int(iid))
+                elif trigger == 6:
+                    teaches[spell].add(int(iid))
+    trained_by = defaultdict(set)
+    for nid, text in core.get("trainer", {}).items():
+        r = parse(text)
+        for spell in (r.get("s") or {}) if isinstance(r, dict) else ():
+            trained_by[int(spell)].add(int(nid))
+    reagent_ids = set()
+
+    def made_of(iid):
+        for spell in sorted(made_by.get(iid, ())):
+            info = row("spell", spell, prefer="full") or {}
+            reag = info.get("reag") if isinstance(info, dict) else None
+            reag = sorted((int(k), int(v)) for k, v in (reag or {}).items())
+            line = row("sla", spell)
+            if line and isinstance(line, list) and line and isinstance(line[0], list):
+                skill = field(line[0], 1)
+                rank = field(row("skt", spell), 2)
+                m = {"spell": spell, "skill": skill}
+                if rank:
+                    m["rank"] = rank
+                if reag:
+                    m["reag"] = [[i, n] for i, n in reag]
+                    reagent_ids.update(i for i, _ in reag)
+                if teaches.get(spell):
+                    m["recipe"] = sorted(teaches[spell])
+                    need_items.update(m["recipe"])
+                if trained_by.get(spell):
+                    m["trainers"] = sorted(trained_by[spell])
+                    npc_ids.update(m["trainers"])
+                return m
+            users = sorted(use_of.get(spell, ()))
+            if users:
+                count = dict(reag).get(users[0], 1)
+                need_items.add(users[0])
+                return {"spell": spell, "from": users[0], "count": count}
+        return None
+
     def pairs_of(v):
         v = v or []
         return [(int(v[i]), v[i + 1] if i + 1 < len(v) else 0) for i in range(0, len(v), 2)]
@@ -303,6 +360,9 @@ def main():
                     entry["teach"] = spell
                 elif trigger == 0 and spell != LEARN_SPELL and "spell" not in entry:
                     entry["spell"] = spell
+            made = made_of(iid)
+            if made:
+                entry["made"] = made
             price = row("iprice", iid)
             if entry.get("vend") and price and field(price, 1):
                 entry["cost"] = field(price, 1)
@@ -355,6 +415,12 @@ def main():
             frontier = nxt
         pending = [i for i in (need_items | extra_items) if i not in seen_items]
         need_items |= extra_items
+
+    # reagents: names only, their own sources would swamp the data
+    for iid in sorted(reagent_ids - set(items)):
+        r = row("item", iid)
+        if r:
+            items[iid] = {"n": field(r, 1), "q": field(r, 2), "icon": field(r, 8)}
 
     maps_used = set()
 
@@ -465,6 +531,8 @@ def main():
         w("-- their licences are listed in Data/Licenses/LICENSE-DATA.txt.\n")
         w("-- items: n name, q quality, k kind, sp pet species, drop/odrop {{npc or object, chance per 10000}},\n")
         w("-- instances: dungeons and raids by instance map, n name, at entrances\n")
+        w("--   made: by a spell; spell, skill line, rank needed, reag {{item, count}}, recipe {items that teach it},\n")
+        w("--   trainers {npcs}; or from = item whose use makes it, count of them it takes\n")
         w("--   idrop {{container item, chance}}, vend {npcs}, rew {quests}, cost copper, spell on use, teach spell learned\n")
         w("-- quests: pre any one of, preAll all of, needs items, from/to givers and enders (c npc, o object)\n")
         w("-- npcs/objects: at {[uiMap]={x,y,x,y,...}} on a 0-1000 scale; pet = companion creature, no spots;\n")
@@ -483,6 +551,50 @@ def main():
         w("}\n")
         w("S.maps = " + lua(maps) + "\n")
         w("S.holidays = " + lua(holidays) + "\n")
+
+    # what nobody knows yet: collectibles with no source and no note
+    SOURCES = ("drop", "odrop", "idrop", "vend", "rew", "made")
+    noted = set(notes_ids(NOTES))
+    by_name = defaultdict(list)
+    for iid, e in items.items():
+        if e.get("n"):
+            by_name[e["n"]].append(iid)
+    todo = defaultdict(list)
+    for iid in sorted(items):
+        e = items[iid]
+        if not e.get("k") or not e.get("n") or iid in noted or any(e.get(k) for k in SOURCES):
+            continue
+        clues = []
+        price = row("iprice", iid, prefer="full")
+        if isinstance(price, list) and field(price, 1):
+            clues.append(f"listed price {money(field(price, 1))}")
+        info = row("iinfo", iid, prefer="full")
+        text = field(info, 11) if isinstance(info, list) else None
+        if isinstance(text, str) and text and not text.startswith("Teaches you how to summon"):
+            clues.append(f'says "{" ".join(text.split())}"')
+        spell = row("spell", e["spell"], prefer="full") if e.get("spell") else None
+        if isinstance(spell, dict) and spell.get("n"):
+            d = spell.get("d")
+            d = " ".join(d.split()) if isinstance(d, str) else ""
+            clues.append(f"use: {spell['n']}" + (f' ("{d}")' if d and "$" not in d else ""))
+        twins = [t for t in by_name[e["n"]] if t != iid and any(items[t].get(k) for k in SOURCES)]
+        if twins:
+            clues.append("another item with this name has a source: " + ", ".join(str(t) for t in twins))
+        todo[e["k"]].append((iid, e["n"], clues))
+    with open(RESEARCH, "w", encoding="utf-8", newline="\n") as fh:
+        w = fh.write
+        w("# Research list\n\n")
+        w("Collectibles ForeverDB has no source for, and no note covers yet. Generated by `Tools/extract.py`: don't edit by hand.\n\n")
+        w("Found out how to get one? Add a note for it in `Data/Notes.lua` (see CONTRIBUTING.md), with steps, ")
+        w('or `source = "promo"` if it only came from a promotion. Next time the extract runs, it drops off this list.\n')
+        total = sum(len(v) for v in todo.values())
+        w(f"\n{total} to go, from ForeverDB {version}. A listed price is the item's price in the game data, not proof a vendor sells it.\n")
+        for kind, title in (("mount", "Mounts"), ("pet", "Pets"), ("toy", "Toys"), ("fun", "Fun items")):
+            if not todo.get(kind):
+                continue
+            w(f"\n## {title} ({len(todo[kind])})\n\n")
+            for iid, name, clues in todo[kind]:
+                w(f"- [ ] **{name}** ({iid})" + (": " + "; ".join(clues) if clues else "") + "\n")
 
     os.makedirs(LICENSES, exist_ok=True)
     for f in glob.glob(os.path.join(addons, "ForeverDB", "LICENSE-*.txt")):

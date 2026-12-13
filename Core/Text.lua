@@ -42,8 +42,16 @@ local L = {
 	MAP_TIP = "Opens the map at this step's nearest spot.",
 	FOLD_TIP = "Fold the window down to its title bar.",
 	SPOT_COUNT = "%d spots",
-	WAYS = { quest = "Quest", vendor = "Vendor", drop = "Drop", object = "Found in the world", container = "Inside another item" },
+	WAYS = { quest = "Quest", vendor = "Vendor", drop = "Drop", object = "Found in the world", container = "Inside another item",
+		craft = "Crafted", combine = "Made from another item" },
+	SKILLS = {
+		[129] = "First Aid", [164] = "Blacksmithing", [165] = "Leatherworking", [171] = "Alchemy", [185] = "Cooking",
+		[186] = "Mining", [197] = "Tailoring", [202] = "Engineering", [333] = "Enchanting", [356] = "Fishing",
+	},
+	NEEDS = "Needs %s",
 	NO_SOURCE = "Source not known yet",
+	PROMO = "Promotion",
+	PROMO_LONG = "From a promotion, not something to get in game",
 	NO_LOCATION = "Location not known yet",
 	INSIDE = "Inside %s",
 	ENTRANCE = "entrance in %s",
@@ -83,6 +91,11 @@ local L = {
 		handIn = "Hand in to %s",
 		find = "Find %s",
 		use = "Use %s",
+		useCount = "Use %s once you have %d",
+		learnRecipe = "Use %s to learn the recipe",
+		learnFrom = "Learn %s from %s",
+		craft = "Make %s with %s",
+		craftRank = "Make %s with %s (skill %d)",
 		action = "%s at %s",
 	},
 	CHANCE = "%s%% drop chance",
@@ -157,7 +170,23 @@ function ns.StepText(step)
 	elseif t == "find" then
 		return S.find:format(who or "?")
 	elseif t == "use" then
+		if step.learn then
+			return S.learnRecipe:format(ns.ItemName(step.item))
+		elseif (step.count or 1) > 1 then
+			return S.useCount:format(ns.ItemName(step.item), step.count)
+		end
 		return S.use:format(ns.ItemName(step.item))
+	elseif t == "learn" then
+		return S.learnFrom:format(step.name or "?", who or "?")
+	elseif t == "craft" then
+		local skill = L.SKILLS[step.skill] or ("skill " .. tostring(step.skill))
+		local main = (step.rank or 0) > 1 and S.craftRank:format(ns.ItemName(step.item), skill, step.rank)
+			or S.craft:format(ns.ItemName(step.item), skill)
+		local reag = {}
+		for _, r in ipairs(step.reag or {}) do
+			reag[#reag + 1] = r[2] .. " " .. ns.ItemName(r[1])
+		end
+		return main, #reag > 0 and L.NEEDS:format(table.concat(reag, ", ")) or nil
 	elseif t == "action" then
 		return S.action:format(L.ACTIONS[step.action] or step.action, who or "?")
 	end

@@ -15,6 +15,19 @@ Worth Collecting builds each guide from ForeverDB's data. `Data/Notes.lua` adds 
 },
 ```
 
+## The whole note
+
+| Field | What it's for |
+|---|---|
+| `steps = { ... }` | The steps, below. |
+| `after = "text"` | What to do once you have it, shown under the last step. |
+| `kind = "keep"`, `"stock"` or `"key"` | Fun items only: keep one, used up, or opens something else. |
+| `source = "promo"` | It only came from a promotion (a Collector's Edition, BlizzCon, a code). It then says "Promotion" instead of "Missing", and stays out of the Missing list and counts until you have it. |
+| `verified = { who = "name", when = "2026-12-13" }` | For `source = "promo"`: you checked it can't be had in game. Without it, it shows "Not yet confirmed". |
+| `sources = { "url", ... }` | Where you found it out, for whoever checks it next. |
+
+`RESEARCH.md` lists everything nobody has written a note for yet. It's rebuilt each time the extract runs.
+
 ## A step
 
 Each step is one of these:
@@ -53,6 +66,7 @@ Without `done`, each step has its own check:
 | `quest = questId` | That quest is handed in. |
 | `item = itemId`, `count = n` | You have that many (1 without `count`) in your bags or bank. |
 | `aura = spellId` | You have that buff or debuff. |
+| `known = spellId` | You've learned that spell or recipe. |
 | `target = true` | You target the step's NPC. A name or NPC ID instead of `true` means that NPC. |
 | `heard = "words"` | The step's NPC says these words in chat (any case). `heard = true` means any line. `from = "name"` or an NPC ID listens to someone else. |
 | `manual = true` | Never by itself: only Next moves on. |

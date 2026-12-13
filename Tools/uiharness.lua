@@ -470,6 +470,28 @@ local whereFs
 for _,o in ipairs(order) do if o.__parent==gw and o.__text and o.__text:find("^Inside Blackrock Depths") then whereFs=o end end
 check(whereFs and whereFs.__text:find("entrance in",1,true), "guide window says inside Blackrock Depths, entrance in: "..tostring(whereFs and whereFs.__text))
 gw:Hide()
+-- done checks for made steps
+local sqg = ns.Steps.Build(4401)
+check(ns.Progress.Checks(sqg.steps[#sqg.steps]).item==4401 and ns.Progress.Checks(sqg.steps[#sqg.steps-1]).known==3928, "craft step: done with the item, recipe step: done once learned")
+-- a promotion stays out of Missing and the counts
+WorthCollectingDB.settings.listHave, WorthCollectingDB.settings.listKind = "missing", "all"
+ns.SelectItem(nil) ns.RefreshAll() FLUSH()
+local before = shownRows()
+local footBefore = text(main.footer)
+ns.Notes[281166] = { source = "promo" }
+ns.ForgetEntries() ns.RefreshAll() FLUSH()
+check(shownRows() == before - 1, "a promotion leaves the Missing list: "..before.." -> "..shownRows())
+local hb, tb = footBefore:match("Have (%d+) of (%d+)")
+local ha, ta = text(main.footer):match("Have (%d+) of (%d+)")
+check(tonumber(ta) == tonumber(tb) - 1 and ha == hb, "and the total: "..footBefore.." -> "..text(main.footer))
+local short, long = ns.Verdict(281166)
+check(short == "Promotion" and long:find("Not yet confirmed",1,true), "it says Promotion, not yet confirmed: "..tostring(long))
+ns.Notes[281166].verified = { who = "test", when = "2026-12-13" }
+check(not select(2, ns.Verdict(281166)):find("Not yet confirmed",1,true), "verified, it's confirmed")
+local m1, t1 = ns.MissingCounts()
+ns.Notes[281166] = nil ns.ForgetEntries() ns.RefreshAll() FLUSH()
+local m2, t2 = ns.MissingCounts()
+check(m1 == m2 - 1 and t1 == t2 - 1, "minimap counts leave it out too")
 -- other tabs
 ns.SelectMainTab("options") FLUSH()
 local opt = {}

@@ -42,11 +42,21 @@ end
 
 -- the list ------------------------------------------------------------------------------------------------
 
+-- a note's source = "promo": from a promotion, kept out of Missing and the counts until you have it
+function ns.IsPromo(id)
+	local note = ns.Notes and ns.Notes[id]
+	return note ~= nil and note.source == "promo"
+end
+
+local function counts(id, state)
+	return state.have or not ns.IsPromo(id)
+end
+
 local function summarize(id)
 	local item = D.Item(id)
 	local guide = ns.Steps.Build(id)
 	local way = guide and guide.way
-	local source = way and (L.WAYS[way.kind] or way.kind) or L.NO_SOURCE
+	local source = way and (L.WAYS[way.kind] or way.kind) or (ns.IsPromo(id) and L.PROMO) or L.NO_SOURCE
 	local first = way and way.steps[1]
 	local zone = first and first.who and first.who.map and ns.MapName(first.who.map)
 	return {
@@ -81,6 +91,11 @@ end
 -- short and long words for where you stand, and their color
 function ns.Verdict(id, onlyFor)
 	local state = ns.Ownership.State(id)
+	if ns.IsPromo(id) and not state.have then
+		local note = ns.Notes[id]
+		local long = note.verified and L.PROMO_LONG or (L.PROMO_LONG .. "  " .. ns.ColorText("(" .. L.UNCONFIRMED .. ")", COLORS.missing))
+		return L.PROMO, long, COLORS.locked, state
+	end
 	if onlyFor and not state.have then
 		local side = ns.FACTION_NAMES[onlyFor] or onlyFor
 		return L.ONLY:format(side), L.ONLY_LONG:format(side), COLORS.locked, state
@@ -167,7 +182,7 @@ local function matches(e, state, words)
 	end
 	-- a search looks past the have/missing filter, like WP's
 	if #words == 0 then
-		if settings.listHave == "missing" and state.have then
+		if settings.listHave == "missing" and (state.have or not counts(e.id, state)) then
 			return false
 		end
 		if settings.listHave == "have" and not state.have then
@@ -188,11 +203,14 @@ local function refreshList()
 		words[#words + 1] = w
 	end
 	local all = buildEntries()
-	local shown, have, firstId, selectedShown = 0, 0, nil, false
+	local shown, have, total, firstId, selectedShown = 0, 0, 0, nil, false
 	for _, e in ipairs(all) do
 		local short, _, color, state = ns.Verdict(e.id, e.onlyFor)
 		if state.have then
 			have = have + 1
+		end
+		if counts(e.id, state) then
+			total = total + 1
 		end
 		if matches(e, state, words) then
 			shown = shown + 1
@@ -218,7 +236,7 @@ local function refreshList()
 	end
 	listChild:SetHeight(math.max(1, shown * ROW_HEIGHT))
 	listEmpty:SetShown(shown == 0)
-	shownCount, totalCount, haveCount = shown, #all, have
+	shownCount, totalCount, haveCount = shown, total, have
 	-- nothing picked yet: the first one in the list
 	if not ns.selectedItem and firstId then
 		ns.selectedItem = firstId
@@ -615,9 +633,12 @@ end
 function ns.MissingCounts()
 	local missing, total = 0, 0
 	for _, id in ipairs(D.Collectibles()) do
-		total = total + 1
-		if ns.Ownership.State(id).have == false then
-			missing = missing + 1
+		local state = ns.Ownership.State(id)
+		if counts(id, state) then
+			total = total + 1
+			if state.have == false then
+				missing = missing + 1
+			end
 		end
 	end
 	return missing, total

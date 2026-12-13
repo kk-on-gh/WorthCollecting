@@ -211,6 +211,35 @@ function waysFor(itemId, faction, depth, seen)
 			ways[#ways + 1] = { kind = "object", ok = true, steps = { step } }
 		end
 	end
+	local m = item.made
+	if m and depth < MAX_DEPTH then
+		local steps = {}
+		if m.from then
+			for _, s in ipairs(primarySteps(m.from, faction, depth + 1, seen)) do
+				steps[#steps + 1] = s
+			end
+			steps[#steps + 1] = { type = "use", item = m.from, count = m.count, makes = itemId }
+			ways[#ways + 1] = { kind = "combine", ok = true, steps = steps }
+		else
+			if m.recipe then
+				for _, s in ipairs(primarySteps(m.recipe[1], faction, depth + 1, seen)) do
+					steps[#steps + 1] = s
+				end
+				steps[#steps + 1] = { type = "use", item = m.recipe[1], learn = m.spell }
+			elseif m.trainers then
+				local who
+				for _, npcId in ipairs(m.trainers) do
+					local t = target("npc", npcId)
+					if not who or (t.map and D.FitsFaction(t.fac, faction) and not (who.map and D.FitsFaction(who.fac, faction))) then
+						who = t
+					end
+				end
+				steps[#steps + 1] = { type = "learn", spell = m.spell, name = item.n, who = who }
+			end
+			steps[#steps + 1] = { type = "craft", item = itemId, skill = m.skill, rank = m.rank, reag = m.reag }
+			ways[#ways + 1] = { kind = "craft", ok = true, steps = steps }
+		end
+	end
 	if item.idrop and depth < MAX_DEPTH then
 		local best = byChance(item.idrop)[1]
 		local container = best[1]

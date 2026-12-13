@@ -13,6 +13,7 @@ local ICONS = {
 	open = "Interface\\GossipFrame\\BankerGossipIcon",
 	find = "Interface\\Common\\UI-Searchbox-Icon",
 	action = "Interface\\GossipFrame\\GossipGossipIcon",
+	learn = "Interface\\GossipFrame\\TrainerGossipIcon",
 	wait = "Interface\\Icons\\INV_Misc_PocketWatch_01",
 }
 
@@ -323,7 +324,7 @@ function show(moved)
 		frame.map:Hide()
 	else
 		local icon = ICONS[step.type]
-		if step.type == "use" or step.type == "buy" and not step.who then
+		if step.type == "use" or step.type == "craft" or step.type == "buy" and not step.who then
 			local item = D.Item(step.item)
 			icon = item and item.icon or icon
 		end

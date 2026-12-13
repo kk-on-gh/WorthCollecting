@@ -1,5 +1,5 @@
 -- Which guide steps are done. A curated step's done = { ... } replaces its own checks; any one met is enough:
--- quest = id (handed in), item = id with count = n (in bags or bank), aura = spell id (on you),
+-- quest = id (handed in), item = id with count = n (in bags or bank), aura = spell id (on you), known = spell id (learned),
 -- target = true | npc id | name (targeted), heard = true | "words" with from = npc id | name (said in chat),
 -- manual = true (only Next moves on). Targeting and chat count only on the step the guide is on.
 local _, ns = ...
@@ -64,6 +64,14 @@ function P.Checks(step)
 		return { item = step.item }
 	elseif t == "find" then
 		return { target = true }
+	elseif t == "use" and step.learn then
+		return { known = step.learn }
+	elseif t == "use" and step.makes then
+		return { item = step.makes }
+	elseif t == "learn" then
+		return { known = step.spell }
+	elseif t == "craft" then
+		return { item = step.item }
 	elseif t == "action" then
 		return { heard = true }
 	end
@@ -84,6 +92,11 @@ local function hasAura(spell)
 	return get ~= nil and plain(get(spell)) ~= nil
 end
 
+local function knows(spell)
+	local fn = IsPlayerSpell or IsSpellKnown
+	return fn ~= nil and plain(fn(spell)) == true
+end
+
 local function key(g, i)
 	return g.item .. ":" .. i
 end
@@ -96,6 +109,7 @@ local function met(g, i)
 	return (c.quest and questDone(c.quest))
 		or (c.item and itemCount(c.item) >= (c.count or 1))
 		or (c.aura and hasAura(c.aura))
+		or (c.known and knows(c.known))
 		or seen[key(g, i)] == true
 		or false
 end
