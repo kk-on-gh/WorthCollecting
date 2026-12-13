@@ -459,17 +459,27 @@ local function rowTexts() local t = {} for _,o in ipairs(order) do if o.stepInde
 local jt = rowTexts()
 check(jt[1] and jt[1]:find("Inside Blackrock Depths, entrance in Map1427 or Map1428",1,true)
 	and jt[1]:find("Behind the bar in the Grim Guzzler",1,true), "Jubling buy step says which dungeon, its entrances, and the note's where: "..tostring(jt[1]))
-local jnote, plugger = ns.Notes[19450], ns.Sources.npcs[9499]
-ns.Notes[19450] = nil ns.Sources.npcs[9499] = { n = "Plugger Spazzring", fac = "AH" } ns.RefreshAll() FLUSH()
-jt = rowTexts()
-check(jt[1] and jt[1]:find("Location not known yet",1,true), "with no place at all it says the location isn't known: "..tostring(jt[1]))
-ns.Notes[19450], ns.Sources.npcs[9499] = jnote, plugger ns.RefreshAll() FLUSH()
+-- a way you can get to beats one you can't: Deathcharger's drop over the placeholder vendor
+ns.SelectItem(13335) FLUSH()
+local dc = ns.Steps.Build(13335)
+check(dc.way.kind == "drop" and dc.steps[1].who.name == "Baron Rivendare", "Deathcharger's main way is Rivendare's drop")
+local otherRow
+for _,o in ipairs(order) do if o.__shown and o.text and o.text.__text and o.text.__text:find("^Vendor") then otherRow=o end end
+check(otherRow and otherRow.text.__text:find("Location not known yet",1,true), "the vendor with no place says so: "..tostring(otherRow and otherRow.text.__text))
+check(ns.StepText(dc.steps[1]) and select(2, ns.StepText(dc.steps[1])):find("under 0.1%",1,true), "a 0.02% drop says under 0.1%")
 ns.ShowGuide(19450) FLUSH()
 check(WAYPOINT and (WAYPOINT.uiMapID==1427 or WAYPOINT.uiMapID==1428), "the guide's waypoint goes to the dungeon entrance")
 local whereFs
 for _,o in ipairs(order) do if o.__parent==gw and o.__text and o.__text:find("^Inside Blackrock Depths") then whereFs=o end end
 check(whereFs and whereFs.__text:find("entrance in",1,true), "guide window says inside Blackrock Depths, entrance in: "..tostring(whereFs and whereFs.__text))
 gw:Hide()
+-- toys show their Use: and flavor text, mounts nothing
+ns.SelectItem(18660) FLUSH()
+local desc
+for _,o in ipairs(order) do if o.__shown and o.__text and o.__text:find("^|cff1eff00Use:") then desc=o end end
+check(desc and desc.__text:find("Enlarges the entire world",1,true) and desc.__text:find("Gnomish Technology",1,true), "World Enlarger shows its Use: line and flavor: "..tostring(desc and desc.__text))
+ns.SelectItem(13335) FLUSH()
+check(not (desc and desc.__shown), "a mount with no text shows none")
 -- done checks for made steps
 local sqg = ns.Steps.Build(4401)
 check(ns.Progress.Checks(sqg.steps[#sqg.steps]).item==4401 and ns.Progress.Checks(sqg.steps[#sqg.steps-1]).known==3928, "craft step: done with the item, recipe step: done once learned")
@@ -492,6 +502,23 @@ local m1, t1 = ns.MissingCounts()
 ns.Notes[281166] = nil ns.ForgetEntries() ns.RefreshAll() FLUSH()
 local m2, t2 = ns.MissingCounts()
 check(m1 == m2 - 1 and t1 == t2 - 1, "minimap counts leave it out too")
+-- the Sources filter
+WorthCollectingDB.settings.listHave, WorthCollectingDB.settings.listKind = "all", "all"
+ns.RefreshAll() FLUSH()
+local allRows = shownRows()
+WorthCollectingDB.settings.listSourcesHidden.vendor = true ns.RefreshAll() FLUSH()
+local notBought = shownRows()
+local anyVendor = false
+for _,o in ipairs(order) do if o.entry and o.__shown and o.entry.group == "vendor" then anyVendor = true end end
+check(notBought < allRows and not anyVendor, "unticking Buying it hides what's bought: "..allRows.." -> "..notBought)
+local srcDrop
+for _,o in ipairs(order) do if o.__menu and o.__text == "Not bought" then srcDrop = o end end
+check(srcDrop, "the Sources dropdown says Not bought")
+search:SetText("black stallion") search.__scripts.OnTextChanged(search) FLUSH()
+check(shownRows()==0, "a search still honours the Sources filter")
+search:SetText("") search.__scripts.OnTextChanged(search) FLUSH()
+wipe(WorthCollectingDB.settings.listSourcesHidden)
+WorthCollectingDB.settings.listHave = "missing" ns.RefreshAll() FLUSH()
 -- other tabs
 ns.SelectMainTab("options") FLUSH()
 local opt = {}

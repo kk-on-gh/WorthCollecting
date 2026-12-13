@@ -69,14 +69,32 @@ end
 
 local waysFor
 
-local function primarySteps(itemId, faction, depth, seen)
-	local ways = waysFor(itemId, faction, depth, seen)
-	for _, way in ipairs(ways) do
-		if way.ok then
-			return way.steps
+-- somewhere to go: a step with a place, or one that needs none (crafting, using an item)
+local function reachable(way)
+	for _, s in ipairs(way.steps) do
+		if s.who and not s.who.map then
+			return false
 		end
 	end
-	return ways[1] and ways[1].steps or {}
+	return true
+end
+
+-- the first way you can do and get to, else the first you can do, else the first
+local function bestWay(ways)
+	local fallback
+	for _, way in ipairs(ways) do
+		if way.ok and reachable(way) then
+			return way
+		end
+		fallback = fallback or (way.ok and way)
+	end
+	return fallback
+end
+
+local function primarySteps(itemId, faction, depth, seen)
+	local ways = waysFor(itemId, faction, depth, seen)
+	local way = bestWay(ways) or ways[1]
+	return way and way.steps or {}
 end
 
 local function addQuest(qid, faction, steps, seen, depth)
@@ -368,13 +386,7 @@ function G.Build(itemId, faction)
 	local guide = { item = itemId, name = item.n, kind = note and note.kind or item.k, note = note }
 	local ways = waysFor(itemId, faction)
 	guide.ways = ways
-	local way
-	for _, w in ipairs(ways) do
-		if w.ok then
-			way = w
-			break
-		end
-	end
+	local way = bestWay(ways)
 	if not way and ways[1] then
 		way = ways[1]
 		guide.onlyFor = way.fac

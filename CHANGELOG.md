@@ -5,8 +5,9 @@
 ### Added
 
 - Mounts, pets, toys and fun items, with what you have and what you're missing.
-- Search, and filters by kind and by have or missing.
-- Pick one to see how to get it, step by step, with where each step is.
+- Search, and filters by kind, by have or missing, and by how it's had: untick Buying it to see only what takes more than gold.
+- Pick one to see how to get it, step by step, with where each step is. The main way is one you can actually do; the rest are listed under it.
+- Toys and fun items show what they do and their flavor text, like their tooltip.
 - Guide Me walks you through it in a small window: a waypoint to each step, Find to target, mark and ping who you need, and a button for an emote a step asks for.
 - Guide Me moves on by itself when a step is done: the item is in your bags, the quest is handed in, you target who you were looking for, or they answer your emote in chat.
 - Guide Me closes once you have what it was guiding you to, and says so in chat.

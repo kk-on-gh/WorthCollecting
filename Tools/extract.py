@@ -215,6 +215,28 @@ def main():
                 return parse(src[table][key])
         return None
 
+    DESCRIBED = ("toy", "fun")
+
+    def flavor(iid):
+        info = row("iinfo", iid, prefer="full")
+        text = field(info, 11) if isinstance(info, list) else None
+        if isinstance(text, str) and text and not text.startswith("Teaches you how to summon"):
+            return " ".join(text.split())
+
+    def use_text(spell):
+        s = row("spell", spell, prefer="full") if spell else None
+        d = s.get("d") if isinstance(s, dict) else None
+        if isinstance(d, str) and d and "$" not in d:
+            return " ".join(d.split())
+
+    def describe(iid, spell):
+        out = {}
+        if use_text(spell):
+            out["use"] = use_text(spell)
+        if flavor(iid):
+            out["desc"] = flavor(iid)
+        return out
+
     toc = open(os.path.join(addons, "ForeverDB", "ForeverDB.toc"), encoding="utf-8").read()
     version = re.search(r"## Version:\s*(\S+)", toc).group(1)
 
@@ -360,6 +382,8 @@ def main():
                     entry["teach"] = spell
                 elif trigger == 0 and spell != LEARN_SPELL and "spell" not in entry:
                     entry["spell"] = spell
+            if entry.get("k") in DESCRIBED:
+                entry.update(describe(iid, entry.get("spell")))
             made = made_of(iid)
             if made:
                 entry["made"] = made
@@ -534,6 +558,7 @@ def main():
         w("--   made: by a spell; spell, skill line, rank needed, reag {{item, count}}, recipe {items that teach it},\n")
         w("--   trainers {npcs}; or from = item whose use makes it, count of them it takes\n")
         w("--   idrop {{container item, chance}}, vend {npcs}, rew {quests}, cost copper, spell on use, teach spell learned\n")
+        w("--   toys and fun items: use its Use: text, desc its flavor text\n")
         w("-- quests: pre any one of, preAll all of, needs items, from/to givers and enders (c npc, o object)\n")
         w("-- npcs/objects: at {[uiMap]={x,y,x,y,...}} on a 0-1000 scale; pet = companion creature, no spots;\n")
         w("--   inst = the instance map it's inside, when it has no spots outside\n")
@@ -568,15 +593,12 @@ def main():
         price = row("iprice", iid, prefer="full")
         if isinstance(price, list) and field(price, 1):
             clues.append(f"listed price {money(field(price, 1))}")
-        info = row("iinfo", iid, prefer="full")
-        text = field(info, 11) if isinstance(info, list) else None
-        if isinstance(text, str) and text and not text.startswith("Teaches you how to summon"):
-            clues.append(f'says "{" ".join(text.split())}"')
+        if flavor(iid):
+            clues.append(f'says "{flavor(iid)}"')
         spell = row("spell", e["spell"], prefer="full") if e.get("spell") else None
         if isinstance(spell, dict) and spell.get("n"):
-            d = spell.get("d")
-            d = " ".join(d.split()) if isinstance(d, str) else ""
-            clues.append(f"use: {spell['n']}" + (f' ("{d}")' if d and "$" not in d else ""))
+            d = use_text(e["spell"])
+            clues.append(f"use: {spell['n']}" + (f' ("{d}")' if d else ""))
         twins = [t for t in by_name[e["n"]] if t != iid and any(items[t].get(k) for k in SOURCES)]
         if twins:
             clues.append("another item with this name has a source: " + ", ".join(str(t) for t in twins))

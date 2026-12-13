@@ -8,6 +8,15 @@ local L = {
 	SEARCH_TIP = "Matches names, sources and zones. A search looks through everything, had or not.",
 	KIND_ALL = "All collectibles",
 	KIND_TIP = "Which kind of collectible to list.",
+	SOURCES_TITLE = "Show what you get by",
+	SOURCES = { vendor = "Buying it", quest = "Quests", loot = "Drops and finds", craft = "Crafting or making it",
+		none = "Source not known yet", promo = "Promotions" },
+	SOURCES_WITHOUT = { vendor = "Not bought", quest = "No quests", loot = "No drops or finds", craft = "Not crafted",
+		none = "Source known", promo = "No promotions" },
+	SOURCES_ALL = "All sources",
+	SOURCES_SOME = "%d of %d sources",
+	SOURCES_SHOW_ALL = "Show all",
+	SOURCES_TIP = "How each one is had, by its main way: bought, quests, drops and finds, crafted or made, not known yet, or a promotion.\n\nUntick Buying it to see only what you can't just buy.",
 	HAVE_TIP = "Missing: what this character doesn't have yet.\nHave: what it does.\nAll: both.",
 	KINDS = { mount = "Mounts", pet = "Pets", toy = "Toys", fun = "Fun items" },
 	KIND_ONE = { mount = "Mount", pet = "Pet", toy = "Toy", fun = "Fun item" },
@@ -100,6 +109,7 @@ local L = {
 	},
 	CHANCE = "%s%% drop chance",
 	CHANCE_UNKNOWN = "drop chance not known",
+	CHANCE_TINY = "under 0.1% drop chance",
 	ALSO_FROM = "Also from %s",
 	ACTIONS = {
 		dance = "Dance", wave = "Wave", hug = "Hug", kiss = "Kiss", cheer = "Cheer", bow = "Bow",
@@ -133,6 +143,9 @@ local function chanceText(chance)
 		return L.CHANCE_UNKNOWN
 	end
 	local pct = chance / 100
+	if pct < 0.1 then
+		return L.CHANCE_TINY
+	end
 	return L.CHANCE:format(pct >= 10 and string.format("%d", pct + 0.5) or string.format("%.1f", pct))
 end
 

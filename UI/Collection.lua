@@ -21,13 +21,17 @@ local KIND_FILTERS = {
 	{ value = "toy", text = L.KINDS.toy },
 	{ value = "fun", text = L.KINDS.fun },
 }
+-- the ways a source can be had, as the Sources filter splits them
+local SOURCE_GROUPS = { "vendor", "quest", "loot", "craft", "none", "promo" }
+local WAY_GROUP = { vendor = "vendor", quest = "quest", drop = "loot", object = "loot", container = "loot", craft = "craft", combine = "craft" }
+
 local HAVE_FILTERS = {
 	{ value = "missing", text = L.STATE_MISSING },
 	{ value = "have", text = L.STATE_HAVE },
 	{ value = "all", text = L.STATE_ALL },
 }
 
-local listScroll, listChild, listEmpty, kindDropdown, haveDropdown, search
+local listScroll, listChild, listEmpty, kindDropdown, haveDropdown, sourceDropdown, search
 local rows = {}
 local searchText = ""
 local entries, entriesFaction
@@ -35,6 +39,7 @@ local shownCount, totalCount, haveCount = 0, 0, 0
 
 local header, detailScroll, detailChild, detailEmpty
 local stepRows, headings = {}, {}
+local descText
 
 function ns.ColorText(text, color)
 	return string.format("|cff%02x%02x%02x%s|r", color[1] * 255, color[2] * 255, color[3] * 255, text)
@@ -61,6 +66,7 @@ local function summarize(id)
 	local zone = first and first.who and first.who.map and ns.MapName(first.who.map)
 	return {
 		id = id,
+		group = way and WAY_GROUP[way.kind] or (ns.IsPromo(id) and "promo") or "none",
 		name = item.n,
 		icon = item.icon,
 		kind = item.k,
@@ -180,6 +186,9 @@ local function matches(e, state, words)
 	if settings.listKind ~= "all" and e.kind ~= settings.listKind then
 		return false
 	end
+	if settings.listSourcesHidden[e.group] then
+		return false
+	end
 	-- a search looks past the have/missing filter, like WP's
 	if #words == 0 then
 		if settings.listHave == "missing" and (state.have or not counts(e.id, state)) then
@@ -244,6 +253,7 @@ local function refreshList()
 	end
 	kindDropdown:Refresh()
 	haveDropdown:Refresh()
+	sourceDropdown:Refresh()
 end
 
 function ns.BuildCollectionList(parent)
@@ -268,8 +278,44 @@ function ns.BuildCollectionList(parent)
 		searchText = text
 		ns.RefreshAll()
 	end)
+	local function sourcesSummary()
+		local hidden, shownOne, hiddenOne = 0, nil, nil
+		for _, g in ipairs(SOURCE_GROUPS) do
+			if settings.listSourcesHidden[g] then
+				hidden, hiddenOne = hidden + 1, g
+			else
+				shownOne = g
+			end
+		end
+		if hidden == 0 then
+			return L.SOURCES_ALL
+		elseif hidden == #SOURCE_GROUPS - 1 then
+			return L.SOURCES[shownOne]
+		elseif hidden == 1 then
+			return L.SOURCES_WITHOUT[hiddenOne]
+		end
+		return L.SOURCES_SOME:format(#SOURCE_GROUPS - hidden, #SOURCE_GROUPS)
+	end
+	sourceDropdown = ns.CreateMultiDropdown(parent, function(root, changed)
+		root:CreateTitle(L.SOURCES_TITLE)
+		for _, g in ipairs(SOURCE_GROUPS) do
+			root:CreateCheckbox(L.SOURCES[g], function() return not settings.listSourcesHidden[g] end, function()
+				settings.listSourcesHidden[g] = not settings.listSourcesHidden[g] or nil
+				changed()
+				ns.RefreshAll()
+			end)
+		end
+		root:CreateButton(L.SOURCES_SHOW_ALL, function()
+			wipe(settings.listSourcesHidden)
+			changed()
+			ns.RefreshAll()
+		end)
+	end, sourcesSummary, 126, 22)
+	sourceDropdown:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, -30)
+	ns.AttachHookTooltip(sourceDropdown, L.SOURCES_TIP)
+
 	search:SetPoint("TOPLEFT", 0, -30)
-	search:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+	search:SetPoint("RIGHT", sourceDropdown, "LEFT", -4, 0)
 	search:SetScript("OnEnterPressed", function(self)
 		local first = rows[1] and rows[1]:IsShown() and rows[1].entry
 		if first then
@@ -304,6 +350,7 @@ function ns.BuildCollectionList(parent)
 	listEmpty.text:SetWordWrap(true)
 	listEmpty:SetScript("OnClick", function()
 		settings.listKind, settings.listHave = "all", "all"
+		wipe(settings.listSourcesHidden)
 		search:SetText("")
 		ns.RefreshAll()
 	end)
@@ -311,6 +358,18 @@ function ns.BuildCollectionList(parent)
 end
 
 -- the detail pane -----------------------------------------------------------------------------------------
+
+-- tooltip style: green Use: line, gold quoted flavor
+function ns.DescribeItem(item)
+	local lines = {}
+	if item.use then
+		lines[#lines + 1] = "|cff1eff00" .. (ITEM_SPELL_TRIGGER_ONUSE or "Use:") .. " " .. item.use .. "|r"
+	end
+	if item.desc then
+		lines[#lines + 1] = "|cffffd100\"" .. item.desc .. "\"|r"
+	end
+	return #lines > 0 and table.concat(lines, "\n") or nil
+end
 
 local function getHeading(index)
 	local fs = headings[index]
@@ -470,6 +529,9 @@ function ns.RefreshCollection()
 	for _, h in ipairs(headings) do
 		h:Hide()
 	end
+	if descText then
+		descText:Hide()
+	end
 	if not guide then
 		return
 	end
@@ -494,6 +556,19 @@ function ns.RefreshCollection()
 		row.tip:SetWidth(math.max(60, width - 84))
 		y = y - drawRow(row, y, ...)
 		return row
+	end
+
+	local about = ns.DescribeItem(item)
+	if about then
+		descText = descText or Skin.Text(detailChild, "ARTWORK", "GameFontHighlightSmall")
+		descText:SetJustifyH("LEFT")
+		descText:SetWordWrap(true)
+		descText:ClearAllPoints()
+		descText:SetPoint("TOPLEFT", 8, y)
+		descText:SetWidth(math.max(60, width - 16))
+		descText:SetText(about)
+		descText:Show()
+		y = y - descText:GetStringHeight() - 12
 	end
 
 	local guiding, current = ns.GuideState()
