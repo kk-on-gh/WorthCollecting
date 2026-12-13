@@ -508,6 +508,11 @@ check(m1 == m2 - 1 and t1 == t2 - 1, "minimap counts leave it out too")
 local zl = ns.Steps.Build(13582)
 check(zl.way == nil and #zl.steps == 0 and #zl.ways > 0, "Zergling Leash: promotion, no steps, the Welcome! quests kept as other ways")
 check(ns.Verdict(13582) == "Promotion", "Zergling Leash says Promotion")
+check(ns.Verdict(280614) == "Shop", "Pachimari says Shop")
+ns.SelectItem(280614) FLUSH()
+local howRow
+for _,o in ipairs(order) do if o.stepIndex == nil and o.__shown and o.name and o.name.__text and o.name.__text:find("^Sold in the Shop") then howRow = o end end
+check(howRow, "a Shop note's how text shows where the steps would be")
 -- the Sources filter
 WorthCollectingDB.settings.listHave, WorthCollectingDB.settings.listKind = "all", "all"
 ns.RefreshAll() FLUSH()

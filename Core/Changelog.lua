@@ -15,7 +15,7 @@ ns.CHANGELOG = {
 				"Guide Me closes once you have what it was guiding you to, and says so in chat.",
 				"Steps inside a dungeon or raid say which one, and Go and Guide Me's waypoints lead to its entrance.",
 				"Crafted collectibles show how to make them: where to get the recipe, the profession and skill, and what it needs. Ones made from another item say which, and how many.",
-				"Collectibles that only came from a promotion (the Collector's Edition pets, Pachimari) say so, and stay out of Missing and the counts until you have them.",
+				"Collectibles that only came from a promotion (the Collector's Edition pets) or are sold in the Shop (Pachimari and the newer Collector's Edition pets) say so and how they're had, and stay out of Missing and the counts until you have them.",
 				"In Options, Guide: pick which marker Find puts on, or none, and whether it pings.",
 				"Hand-written tips on top of the data for the Excitable Slime, Night Watchman's Torch and Cozy Sleeping Bag, marked \"Not yet confirmed\" until checked in game.",
 				"No other addon needed: the item data comes from ForeverDB, built in.",

@@ -31,16 +31,15 @@ ns.Notes = {
 		},
 	},
 
-	-- Collector's Edition (2004): the "Welcome!" quests were only offered to CE accounts,
-	-- and the Panda Collar's caretakers have no spots
-	[13582] = { source = "promo" }, -- Zergling Leash
-	[13583] = { source = "promo" }, -- Panda Collar
-	[13584] = { source = "promo" }, -- Diablo Stone
-	-- newer copies of the CE pets, and Pachimari: no source in the data
-	[281166] = { source = "promo" }, -- Panda Collar
-	[281167] = { source = "promo" }, -- Zergling Leash
-	[281168] = { source = "promo" }, -- Diablo Stone
-	[280614] = { source = "promo" }, -- Pachimari
+	-- Collector's Edition (2004): the "Welcome!" quests were only offered to CE accounts
+	[13582] = { source = "promo", how = "Only for accounts with the original 2004 Collector's Edition: a \"Welcome!\" quest lets each character pick one of the three. A newer version of all three is sold in the Shop.", sources = { "https://warcraft.wiki.gg/wiki/Zergling_Leash" } }, -- Zergling Leash
+	[13583] = { source = "promo", how = "Only for accounts with the original 2004 Collector's Edition: a \"Welcome!\" quest lets each character pick one of the three. A newer version of all three is sold in the Shop.", sources = { "https://warcraft.wiki.gg/wiki/Panda_Collar" } }, -- Panda Collar
+	[13584] = { source = "promo", how = "Only for accounts with the original 2004 Collector's Edition: a \"Welcome!\" quest lets each character pick one of the three. A newer version of all three is sold in the Shop.", sources = { "https://warcraft.wiki.gg/wiki/Diablo_Stone" } }, -- Diablo Stone
+	-- the newer copies, and Pachimari
+	[281166] = { source = "shop", how = "Sold in the Shop: in the Skyborne Epic Pack, the Forever Collector's Edition and the Warcraft Forever Collection.", sources = { "https://warcraft.wiki.gg/wiki/Panda_Collar" } }, -- Panda Collar
+	[281167] = { source = "shop", how = "Sold in the Shop: in the Skyborne Epic Pack, the Forever Collector's Edition and the Warcraft Forever Collection.", sources = { "https://warcraft.wiki.gg/wiki/Zergling_Leash" } }, -- Zergling Leash
+	[281168] = { source = "shop", how = "Sold in the Shop: in the Skyborne Epic Pack, the Forever Collector's Edition and the Warcraft Forever Collection.", sources = { "https://warcraft.wiki.gg/wiki/Diablo_Stone" } }, -- Diablo Stone
+	[280614] = { source = "shop", how = "Sold in the Shop: in the Skyborne Epic Pack, the Forever Collector's Edition and the Warcraft Forever Collection.", sources = { "https://warcraft.wiki.gg/wiki/Pachimari" } }, -- Pachimari
 
 	[211527] = { -- Cozy Sleeping Bag
 		kind = "keep",

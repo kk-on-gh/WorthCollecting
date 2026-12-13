@@ -46,10 +46,17 @@ end
 
 -- the list ------------------------------------------------------------------------------------------------
 
--- a note's source = "promo": from a promotion, kept out of Missing and the counts until you have it
+-- a note's source = "promo" or "shop": not had in game, kept out of Missing and the counts until you have it
 function ns.IsPromo(id)
 	local note = ns.Notes and ns.Notes[id]
-	return note ~= nil and note.source == "promo"
+	return note ~= nil and (note.source == "promo" or note.source == "shop")
+end
+
+local function promoWords(id)
+	if ns.Notes[id].source == "shop" then
+		return L.SHOP, L.SHOP_LONG
+	end
+	return L.PROMO, L.PROMO_LONG
 end
 
 local function counts(id, state)
@@ -60,7 +67,7 @@ local function summarize(id)
 	local item = D.Item(id)
 	local guide = ns.Steps.Build(id)
 	local way = guide and guide.way
-	local source = way and (L.WAYS[way.kind] or way.kind) or (ns.IsPromo(id) and L.PROMO) or L.NO_SOURCE
+	local source = way and (L.WAYS[way.kind] or way.kind) or (ns.IsPromo(id) and (promoWords(id))) or L.NO_SOURCE
 	local first = way and way.steps[1]
 	local zone = first and first.who and first.who.map and ns.MapName(first.who.map)
 	return {
@@ -97,9 +104,11 @@ end
 function ns.Verdict(id, onlyFor)
 	local state = ns.Ownership.State(id)
 	if ns.IsPromo(id) and not state.have then
-		local note = ns.Notes[id]
-		local long = note.verified and L.PROMO_LONG or (L.PROMO_LONG .. "  " .. ns.ColorText("(" .. L.UNCONFIRMED .. ")", COLORS.missing))
-		return L.PROMO, long, COLORS.locked, state
+		local short, long = promoWords(id)
+		if not ns.Notes[id].verified then
+			long = long .. "  " .. ns.ColorText("(" .. L.UNCONFIRMED .. ")", COLORS.missing)
+		end
+		return short, long, COLORS.locked, state
 	end
 	if onlyFor and not state.have then
 		local side = ns.FACTION_NAMES[onlyFor] or onlyFor
@@ -485,7 +494,7 @@ local function refreshHeader(guide, item)
 	if guide.note and guide.note.kind and L.FUN_KINDS[guide.note.kind] then
 		meta[#meta + 1] = L.FUN_KINDS[guide.note.kind]
 	end
-	meta[#meta + 1] = way and (L.WAYS[way.kind] or way.kind) or (ns.IsPromo(guide.item) and L.PROMO) or L.NO_SOURCE
+	meta[#meta + 1] = way and (L.WAYS[way.kind] or way.kind) or (ns.IsPromo(guide.item) and (promoWords(guide.item))) or L.NO_SOURCE
 	header.meta:SetText(table.concat(meta, "  \124\124  "))
 
 	local _, long, color, state = ns.Verdict(guide.item, guide.onlyFor)
@@ -576,7 +585,7 @@ function ns.RefreshCollection()
 	local guiding, current = ns.GuideState()
 	heading(L.HOW_TO:format(#guide.steps))
 	if #guide.steps == 0 then
-		addRow(L.NO_STEPS, nil, nil, COLORS.locked)
+		addRow(guide.how or L.NO_STEPS, nil, nil, COLORS.locked)
 	end
 	local doneList = ns.Progress.Done(guide)
 	for i, step in ipairs(guide.steps) do

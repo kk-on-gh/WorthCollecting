@@ -387,7 +387,7 @@ function G.Build(itemId, faction)
 	local ways = waysFor(itemId, faction)
 	guide.ways = ways
 	-- a promotion's data ways (CE "Welcome!" quests) stay listed but aren't the guide
-	local promo = note and note.source == "promo" and not note.steps
+	local promo = note and (note.source == "promo" or note.source == "shop") and not note.steps
 	local way = not promo and bestWay(ways) or nil
 	if not way and ways[1] and not promo then
 		way = ways[1]
@@ -397,6 +397,7 @@ function G.Build(itemId, faction)
 	local data = way and way.steps or {}
 	guide.steps = finish(note and note.steps and merge(data, note.steps, faction) or data)
 	guide.after = note and note.after
+	guide.how = note and note.how
 	return guide
 end
 

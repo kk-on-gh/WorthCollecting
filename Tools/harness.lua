@@ -149,12 +149,12 @@ check(ns.StepText(use):find("once you have 6", 1, true), "alcaz: says how many")
 -- curated notes use only fields the addon reads
 local STEP_FIELDS = { buy = 1, quest = 1, find = 1, map = 1, action = 1, target = 1, use = 1, wait = 1, tip = 1, verified = 1, done = 1, where = 1 }
 local DONE_FIELDS = { quest = 1, item = 1, count = 1, aura = 1, known = 1, target = 1, heard = 1, from = 1, manual = 1 }
-local NOTE_FIELDS = { steps = 1, after = 1, sources = 1, kind = 1, source = 1, verified = 1 }
+local NOTE_FIELDS = { steps = 1, after = 1, sources = 1, kind = 1, source = 1, verified = 1, how = 1 }
 for itemId, note in pairs(ns.Notes) do
 	for k in pairs(note) do
 		check(NOTE_FIELDS[k], ("note %d: unknown field %s"):format(itemId, tostring(k)))
 	end
-	check(note.source == nil or note.source == "promo", ("note %d: source is \"promo\" or nothing"):format(itemId))
+	check(note.source == nil or note.source == "promo" or note.source == "shop", ("note %d: source is \"promo\", \"shop\" or nothing"):format(itemId))
 	for i, c in ipairs(note.steps or {}) do
 		for k in pairs(c) do
 			check(STEP_FIELDS[k], ("note %d step %d: unknown field %s"):format(itemId, i, tostring(k)))
