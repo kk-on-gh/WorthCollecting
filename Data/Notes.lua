@@ -26,7 +26,7 @@ ns.Notes = {
 
 	[19450] = { -- A Jubling's Tiny Home
 		steps = {
-			{ buy = 11325, where = "Blackrock Depths, behind the bar in the Grim Guzzler" },
+			{ buy = 11325, where = "Behind the bar in the Grim Guzzler" },
 			{ quest = 7946, tip = "Morja is only there while the Darkmoon Faire is in town." },
 		},
 	},

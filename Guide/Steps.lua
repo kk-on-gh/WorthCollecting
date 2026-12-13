@@ -34,6 +34,12 @@ local function target(kind, id, preferMap)
 	if e then
 		t.map, t.spots = placeOf(e, preferMap)
 		t.fac, t.pet = e.fac, e.pet
+		-- inside a dungeon: its entrances stand in for spots
+		local inst = not t.map and e.inst and D.Instance(e.inst)
+		if inst then
+			t.inst, t.entrances = e.inst, inst.at
+			t.map, t.spots = placeOf(inst, preferMap)
+		end
 	end
 	return t
 end
@@ -174,28 +180,18 @@ function waysFor(itemId, faction, depth, seen)
 		end
 	end
 	if item.vend then
-		-- a vendor somewhere on the map beats one that fits the faction but has no spots
-		local fitting, placed, any
+		-- outside beats inside a dungeon, a place on the map beats fitting the faction with none
+		local who, whoRank
 		for _, npcId in ipairs(item.vend) do
 			local t = target("npc", npcId)
-			any = any or t
 			local fits = D.FitsFaction(t.fac, faction)
-			if t.map and fits and not fitting then
-				fitting = t
-			elseif t.map and not placed then
-				placed = t
+			local rank = (t.map and not t.inst and fits and 1) or (t.map and fits and 2) or (t.map and not t.inst and 3)
+				or (t.map and 4) or (fits and 5) or 6
+			if not whoRank or rank < whoRank then
+				who, whoRank = t, rank
 			end
 		end
-		if not (fitting or placed) then
-			for _, npcId in ipairs(item.vend) do
-				local t = target("npc", npcId)
-				if D.FitsFaction(t.fac, faction) then
-					fitting = t
-					break
-				end
-			end
-		end
-		local who = fitting or placed or any
+		local fitting = D.FitsFaction(who.fac, faction) and who or nil
 		ways[#ways + 1] = {
 			kind = "vendor",
 			ok = fitting ~= nil,

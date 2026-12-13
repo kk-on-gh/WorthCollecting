@@ -457,11 +457,19 @@ DONE[97583]=nil
 ns.SelectItem(19450) FLUSH()
 local function rowTexts() local t = {} for _,o in ipairs(order) do if o.stepIndex and o.__shown and o.text then t[#t+1]=o.text.__text or "" end end return t end
 local jt = rowTexts()
-check(jt[1] and jt[1]:find("Blackrock Depths, behind the bar",1,true), "Jubling buy step shows the note's where: "..tostring(jt[1]))
-local jnote = ns.Notes[19450] ns.Notes[19450] = nil ns.RefreshAll() FLUSH()
+check(jt[1] and jt[1]:find("Inside Blackrock Depths, entrance in Map1427 or Map1428",1,true)
+	and jt[1]:find("Behind the bar in the Grim Guzzler",1,true), "Jubling buy step says which dungeon, its entrances, and the note's where: "..tostring(jt[1]))
+local jnote, plugger = ns.Notes[19450], ns.Sources.npcs[9499]
+ns.Notes[19450] = nil ns.Sources.npcs[9499] = { n = "Plugger Spazzring", fac = "AH" } ns.RefreshAll() FLUSH()
 jt = rowTexts()
-check(jt[1] and jt[1]:find("Location not known yet",1,true), "without a note it says the location isn't known: "..tostring(jt[1]))
-ns.Notes[19450] = jnote ns.RefreshAll() FLUSH()
+check(jt[1] and jt[1]:find("Location not known yet",1,true), "with no place at all it says the location isn't known: "..tostring(jt[1]))
+ns.Notes[19450], ns.Sources.npcs[9499] = jnote, plugger ns.RefreshAll() FLUSH()
+ns.ShowGuide(19450) FLUSH()
+check(WAYPOINT and (WAYPOINT.uiMapID==1427 or WAYPOINT.uiMapID==1428), "the guide's waypoint goes to the dungeon entrance")
+local whereFs
+for _,o in ipairs(order) do if o.__parent==gw and o.__text and o.__text:find("^Inside Blackrock Depths") then whereFs=o end end
+check(whereFs and whereFs.__text:find("entrance in",1,true), "guide window says inside Blackrock Depths, entrance in: "..tostring(whereFs and whereFs.__text))
+gw:Hide()
 -- other tabs
 ns.SelectMainTab("options") FLUSH()
 local opt = {}

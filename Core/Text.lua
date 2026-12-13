@@ -45,6 +45,9 @@ local L = {
 	WAYS = { quest = "Quest", vendor = "Vendor", drop = "Drop", object = "Found in the world", container = "Inside another item" },
 	NO_SOURCE = "Source not known yet",
 	NO_LOCATION = "Location not known yet",
+	INSIDE = "Inside %s",
+	ENTRANCE = "entrance in %s",
+	OR = " or ",
 	IN_ZONE = "%s in %s",
 	FUN_KINDS = { keep = "Keep one", stock = "Used up", key = "Opens something else" },
 
@@ -161,9 +164,22 @@ function ns.StepText(step)
 	return step.text or ""
 end
 
+function ns.InstanceName(id)
+	local inst = D.Instance(id)
+	return inst and inst.n or ("instance " .. id)
+end
+
 function ns.WhereText(target)
 	if not (target and target.map) then
 		return nil
+	end
+	if target.inst then
+		local ways = {}
+		for map in pairs(target.entrances or { [target.map] = true }) do
+			ways[#ways + 1] = ns.MapName(map)
+		end
+		table.sort(ways)
+		return L.INSIDE:format(ns.InstanceName(target.inst)) .. ", " .. L.ENTRANCE:format(table.concat(ways, L.OR))
 	end
 	local zone = ns.MapName(target.map)
 	local spots = target.spots

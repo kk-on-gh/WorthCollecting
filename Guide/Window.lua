@@ -46,17 +46,25 @@ local function firstOpenStep(list)
 	return math.max(#guide.steps, 1)
 end
 
+-- a dungeon's entrances can be on more than one map
 function ns.NearestSpot(target)
-	local spots = target and target.spots
-	if not (target and target.map and spots and #spots >= 2) then
+	if not (target and target.map and target.spots) then
 		return nil
 	end
 	local best, bestDist
-	for i = 1, #spots - 1, 2 do
-		local spot = { mapID = target.map, x = spots[i] / 1000, y = spots[i + 1] / 1000 }
-		local dist = ns.Waypoints.Distance(spot)
-		if not best or (dist and (not bestDist or dist < bestDist)) then
-			best, bestDist = spot, dist
+	local function consider(map, spots)
+		for i = 1, #spots - 1, 2 do
+			local spot = { mapID = map, x = spots[i] / 1000, y = spots[i + 1] / 1000 }
+			local dist = ns.Waypoints.Distance(spot)
+			if not best or (dist and (not bestDist or dist < bestDist)) then
+				best, bestDist = spot, dist
+			end
+		end
+	end
+	consider(target.map, target.spots)
+	for map, spots in pairs(target.entrances or {}) do
+		if map ~= target.map then
+			consider(map, spots)
 		end
 	end
 	return best, bestDist
@@ -184,14 +192,17 @@ local function whereLine(step)
 		return ""
 	end
 	local parts = {}
-	if target.map then
+	local nearest, dist = ns.NearestSpot(target)
+	if target.inst then
+		parts[#parts + 1] = L.INSIDE:format(ns.InstanceName(target.inst))
+		parts[#parts + 1] = L.ENTRANCE:format(ns.MapName(nearest and nearest.mapID or target.map))
+	elseif target.map then
 		parts[#parts + 1] = ns.MapName(target.map)
 	end
-	local _, dist = ns.NearestSpot(target)
 	if dist then
 		parts[#parts + 1] = formatDistance(dist)
 	end
-	local spots = target.spots and #target.spots / 2 or 0
+	local spots = not target.inst and target.spots and #target.spots / 2 or 0
 	if spots > 1 then
 		parts[#parts + 1] = L.SPOT_COUNT:format(spots)
 	end

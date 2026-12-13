@@ -24,6 +24,10 @@ function D.MapName(id)
 	return S.maps[id]
 end
 
+function D.Instance(id)
+	return S.instances and S.instances[id]
+end
+
 function D.Version()
 	return S.version
 end

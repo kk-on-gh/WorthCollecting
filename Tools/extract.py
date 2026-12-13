@@ -369,6 +369,58 @@ def main():
                 maps_used.add(m)
         return out or None
 
+    # dungeons and raids: instance map -> name and entrances (D.area ties areas to instance maps, D.dng has entrances)
+    dng_by_area, dng_by_name = {}, {}
+    for aid, text in core.get("dng", {}).items():
+        r = parse(text)
+        name, ent = field(r, 1), field(r, 3)
+        if name:
+            d = {"n": name, "ent": ent or []}
+            dng_by_area[int(aid)] = d
+            dng_by_name.setdefault(name, d)
+    inst_areas = defaultdict(list)
+    for aid, text in core.get("area", {}).items():
+        r = parse(text)
+        name, m, parent = field(r, 1), field(r, 2), field(r, 3)
+        if m not in (None, 0, 1) and not parent and name:
+            inst_areas[m].append((int(aid), name))
+    entrances = (parse(core["spf"]["Entrances"]) if "Entrances" in core.get("spf", {}) else None) or {}
+    instances = {}
+
+    def instance(m):
+        if m in instances:
+            return instances[m]
+        d = None
+        # D.dng also has other expansions' dungeons under reused area IDs: those have no entrances here
+        for aid, name in sorted(inst_areas.get(m, [])):
+            c = dng_by_area.get(aid)
+            if not d and c and (c["n"] == name or c["ent"]):
+                d = c
+        for aid, name in sorted(inst_areas.get(m, [])):
+            d = d or dng_by_name.get(name)
+        e = entrances.get(m) if isinstance(entrances, dict) else None
+        if not d and isinstance(e, dict) and e.get("name"):
+            d = dng_by_name.get(e["name"]) or {"n": e["name"], "ent": []}
+        if not d:
+            instances[m] = None
+            return None
+        at = {}
+        ent = d["ent"]
+        for i in range(0, len(ent) - 2, 3):
+            at.setdefault(int(ent[i]), []).extend([int(ent[i + 1]), int(ent[i + 2])])
+            maps_used.add(int(ent[i]))
+        instances[m] = {"n": d["n"], "at": at or None}
+        return instances[m]
+
+    # no spots outside: the dungeon its raw spawn is in
+    def inside(ref):
+        s = row("spw", ref) or row("spw", ref, prefer="full")
+        for entry in (s if isinstance(s, list) else []):
+            m = field(entry, 1) if isinstance(entry, list) else None
+            if isinstance(m, int) and m not in (0, 1) and instance(m):
+                return m
+        return None
+
     for nid in sorted(npc_ids):
         r = row("npc", nid)
         if not r:
@@ -381,6 +433,8 @@ def main():
             entry["pet"] = True
         else:
             entry["at"] = spots(f"c{nid}")
+            if not entry["at"]:
+                entry["inst"] = inside(f"c{nid}")
         npcs[nid] = entry
     for oid in sorted(obj_ids):
         r = row("obj", oid)
@@ -388,6 +442,8 @@ def main():
             continue
         name = r if isinstance(r, str) else field(r, 1)
         objs[oid] = {"n": name, "at": spots(f"o{oid}")}
+        if not objs[oid]["at"]:
+            objs[oid]["inst"] = inside(f"o{oid}")
 
     maps = {}
     for mid in sorted(maps_used):
@@ -408,9 +464,11 @@ def main():
         w("-- ForeverDB: https://github.com/foreverfraddons/forever-db, by Fatedfr. Its sources and\n")
         w("-- their licences are listed in Data/Licenses/LICENSE-DATA.txt.\n")
         w("-- items: n name, q quality, k kind, sp pet species, drop/odrop {{npc or object, chance per 10000}},\n")
+        w("-- instances: dungeons and raids by instance map, n name, at entrances\n")
         w("--   idrop {{container item, chance}}, vend {npcs}, rew {quests}, cost copper, spell on use, teach spell learned\n")
         w("-- quests: pre any one of, preAll all of, needs items, from/to givers and enders (c npc, o object)\n")
-        w("-- npcs/objects: at {[uiMap]={x,y,x,y,...}} on a 0-1000 scale; pet = companion creature, no spots\n")
+        w("-- npcs/objects: at {[uiMap]={x,y,x,y,...}} on a 0-1000 scale; pet = companion creature, no spots;\n")
+        w("--   inst = the instance map it's inside, when it has no spots outside\n")
         w("local _, ns = ...\n")
         w("local S = {}\nns.Sources = S\n")
         w(f'S.version = {lua(version)}\n')
@@ -419,6 +477,10 @@ def main():
             for k in sorted(tbl):
                 w(f"\t[{k}]={lua(tbl[k])},\n")
             w("}\n")
+        w("S.instances = {\n")
+        for k in sorted(m for m, v in instances.items() if v):
+            w(f"\t[{k}]={lua(instances[k])},\n")
+        w("}\n")
         w("S.maps = " + lua(maps) + "\n")
         w("S.holidays = " + lua(holidays) + "\n")
 
@@ -433,7 +495,8 @@ def main():
         if e.get("k") in counts:
             counts[e["k"]] += 1
     print(f"ForeverDB {version}: {len(items)} items ({counts}), {len(quests)} quests, "
-          f"{len(npcs)} npcs, {len(objs)} objects, {len(maps)} maps -> {size/1024:.0f} KB")
+          f"{len(npcs)} npcs ({sum(1 for e in npcs.values() if e.get('inst'))} inside), {len(objs)} objects, "
+          f"{len([v for v in instances.values() if v])} instances, {len(maps)} maps -> {size/1024:.0f} KB")
 
 
 if __name__ == "__main__":

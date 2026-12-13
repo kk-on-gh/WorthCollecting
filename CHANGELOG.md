@@ -10,6 +10,7 @@
 - Guide Me walks you through it in a small window: a waypoint to each step, Find to target, mark and ping who you need, and a button for an emote a step asks for.
 - Guide Me moves on by itself when a step is done: the item is in your bags, the quest is handed in, you target who you were looking for, or they answer your emote in chat.
 - Guide Me closes once you have what it was guiding you to, and says so in chat.
+- Steps inside a dungeon or raid say which one, and Go and Guide Me's waypoints lead to its entrance.
 - In Options, Guide: pick which marker Find puts on, or none, and whether it pings.
 - Hand-written tips on top of the data for the Excitable Slime, Night Watchman's Torch and Cozy Sleeping Bag, marked "Not yet confirmed" until checked in game.
 - No other addon needed: the item data comes from ForeverDB, built in.

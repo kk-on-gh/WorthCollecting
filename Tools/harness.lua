@@ -124,11 +124,13 @@ for _, id in ipairs(ns.Data.Collectibles()) do
 	end
 end
 
--- Jubling: the bartender has no spots in the data, the note says where
+-- Jubling: the bartender is inside Blackrock Depths, the note says where in it
 for _, fac in ipairs({ "H", "A" }) do
 	local j = ns.Steps.Build(19450, fac)
-	check(j and #j.steps == 2 and j.steps[1].type == "buy" and j.steps[1].who and j.steps[1].who.name == "Plugger Spazzring"
-		and not j.steps[1].who.map and j.steps[1].where, "jubling " .. fac .. ": buy from Plugger, no spots, curated where")
+	local w = j and j.steps[1].who
+	check(j and #j.steps == 2 and j.steps[1].type == "buy" and w and w.name == "Plugger Spazzring" and w.inst == 230
+		and (w.map == 1427 or w.map == 1428) and w.entrances and w.entrances[1427] and w.entrances[1428] and j.steps[1].where,
+		"jubling " .. fac .. ": buy from Plugger inside Blackrock Depths, both entrances, curated where")
 	check(j.steps[2].type == "quest" and j.steps[2].quest == 7946 and j.steps[2].who.name == "Morja", "jubling " .. fac .. ": quest from Morja")
 end
 -- curated notes use only fields the addon reads
