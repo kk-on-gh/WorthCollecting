@@ -109,7 +109,6 @@ local L = {
 	},
 	CHANCE = "%s%% drop chance",
 	CHANCE_UNKNOWN = "drop chance not known",
-	CHANCE_TINY = "under 0.1% drop chance",
 	ALSO_FROM = "Also from %s",
 	ACTIONS = {
 		dance = "Dance", wave = "Wave", hug = "Hug", kiss = "Kiss", cheer = "Cheer", bow = "Bow",
@@ -142,11 +141,9 @@ local function chanceText(chance)
 	if not chance or chance <= 0 then
 		return L.CHANCE_UNKNOWN
 	end
-	local pct = chance / 100
-	if pct < 0.1 then
-		return L.CHANCE_TINY
-	end
-	return L.CHANCE:format(pct >= 10 and string.format("%d", pct + 0.5) or string.format("%.1f", pct))
+	-- the data is in hundredths of a percent: show all of it
+	local pct = string.format("%.2f", chance / 100):gsub("%.?0+$", "")
+	return L.CHANCE:format(pct)
 end
 
 -- main line of a step, plus an optional second line

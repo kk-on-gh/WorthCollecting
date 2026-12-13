@@ -466,7 +466,8 @@ check(dc.way.kind == "drop" and dc.steps[1].who.name == "Baron Rivendare", "Deat
 local otherRow
 for _,o in ipairs(order) do if o.__shown and o.text and o.text.__text and o.text.__text:find("^Vendor") then otherRow=o end end
 check(otherRow and otherRow.text.__text:find("Location not known yet",1,true), "the vendor with no place says so: "..tostring(otherRow and otherRow.text.__text))
-check(ns.StepText(dc.steps[1]) and select(2, ns.StepText(dc.steps[1])):find("under 0.1%",1,true), "a 0.02% drop says under 0.1%")
+local dcText = select(2, ns.StepText(dc.steps[1]))
+check(dcText and dcText:find("0.02% drop chance",1,true), "a 2-in-10000 drop says 0.02%: "..tostring(dcText))
 ns.ShowGuide(19450) FLUSH()
 check(WAYPOINT and (WAYPOINT.uiMapID==1427 or WAYPOINT.uiMapID==1428), "the guide's waypoint goes to the dungeon entrance")
 local whereFs
@@ -477,6 +478,7 @@ gw:Hide()
 ns.SelectItem(18660) FLUSH()
 local desc
 for _,o in ipairs(order) do if o.__shown and o.__text and o.__text:find("^|cff1eff00Use:") then desc=o end end
+check(desc and desc.__parent.guide ~= nil, "the description sits in the header")
 check(desc and desc.__text:find("Enlarges the entire world",1,true) and desc.__text:find("Gnomish Technology",1,true), "World Enlarger shows its Use: line and flavor: "..tostring(desc and desc.__text))
 ns.SelectItem(13335) FLUSH()
 check(not (desc and desc.__shown), "a mount with no text shows none")

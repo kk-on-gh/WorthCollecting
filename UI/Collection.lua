@@ -39,7 +39,6 @@ local shownCount, totalCount, haveCount = 0, 0, 0
 
 local header, detailScroll, detailChild, detailEmpty
 local stepRows, headings = {}, {}
-local descText
 
 function ns.ColorText(text, color)
 	return string.format("|cff%02x%02x%02x%s|r", color[1] * 255, color[2] * 255, color[3] * 255, text)
@@ -511,6 +510,25 @@ local function refreshHeader(guide, item)
 	local guiding, step = ns.GuideState()
 	header.status:SetText(guiding == guide.item and L.GUIDING:format(step, #guide.steps) or "")
 	header.guide:SetEnabled(#guide.steps > 0)
+
+	-- the description wraps under the verdict and counts; the header grows to fit
+	local about = ns.DescribeItem(item)
+	local top = 82
+	header.desc:ClearAllPoints()
+	if #counts > 0 then
+		header.desc:SetPoint("TOPLEFT", header.counts, "BOTTOMLEFT", 0, -6)
+		top = top + header.counts:GetStringHeight() + 6
+	else
+		header.desc:SetPoint("TOPLEFT", header.dot, "BOTTOMLEFT", 0, -8)
+	end
+	header.desc:SetPoint("RIGHT", -12, 0)
+	header.desc:SetText(about or "")
+	header.desc:SetShown(about ~= nil)
+	local height = 118
+	if about then
+		height = math.max(height, top + header.desc:GetStringHeight() + (header.status:GetText() ~= "" and 26 or 10))
+	end
+	header:SetHeight(height)
 end
 
 function ns.RefreshCollection()
@@ -528,9 +546,6 @@ function ns.RefreshCollection()
 	end
 	for _, h in ipairs(headings) do
 		h:Hide()
-	end
-	if descText then
-		descText:Hide()
 	end
 	if not guide then
 		return
@@ -556,19 +571,6 @@ function ns.RefreshCollection()
 		row.tip:SetWidth(math.max(60, width - 84))
 		y = y - drawRow(row, y, ...)
 		return row
-	end
-
-	local about = ns.DescribeItem(item)
-	if about then
-		descText = descText or Skin.Text(detailChild, "ARTWORK", "GameFontHighlightSmall")
-		descText:SetJustifyH("LEFT")
-		descText:SetWordWrap(true)
-		descText:ClearAllPoints()
-		descText:SetPoint("TOPLEFT", 8, y)
-		descText:SetWidth(math.max(60, width - 16))
-		descText:SetText(about)
-		descText:Show()
-		y = y - descText:GetStringHeight() - 12
 	end
 
 	local guiding, current = ns.GuideState()
@@ -664,6 +666,10 @@ function ns.BuildCollectionDetail(parent)
 	header.counts:SetPoint("RIGHT", -12, 0)
 	header.counts:SetJustifyH("LEFT")
 	header.counts:SetTextColor(0.8, 0.8, 0.8)
+
+	header.desc = Skin.Text(header, "ARTWORK", "GameFontHighlightSmall")
+	header.desc:SetJustifyH("LEFT")
+	header.desc:SetWordWrap(true)
 
 	header.status = Skin.Text(header, "ARTWORK", "GameFontHighlightSmall")
 	header.status:SetPoint("BOTTOMRIGHT", -12, 8)
