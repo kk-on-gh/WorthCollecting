@@ -17,8 +17,8 @@ local ICONS = {
 }
 
 local frame
-local guide, index, done, lastDone
-local pendingShow, secureWaiting, sizeWaiting
+local guide, index, done, lastDone, haveAtOpen
+local pendingShow, secureWaiting, sizeWaiting, finishWaiting
 local waypointKey
 
 local function inCombat()
@@ -253,7 +253,26 @@ local function advance()
 	lastDone = done[index]
 end
 
+-- got it while guided: say so and close, like Worth Preparing's Guide Me
+local function finishIfOwned()
+	if haveAtOpen ~= false or ns.Ownership.State(guide.item).have ~= true then
+		return false
+	end
+	if inCombat() then
+		finishWaiting = true
+		return false
+	end
+	finishWaiting = false
+	ns.Print(L.GUIDE_FINISHED:format(guide.name or ns.ItemName(guide.item)))
+	progress()[guide.item] = nil
+	frame:Hide()
+	return true
+end
+
 function show(moved)
+	if finishIfOwned() then
+		return
+	end
 	if moved then
 		done = ns.Progress.Done(guide)
 		lastDone = done[index]
@@ -500,7 +519,10 @@ local function build()
 				pendingShow = nil
 				ns.ShowGuide(id, at)
 			else
-				if secureWaiting then
+				if finishWaiting and frame:IsShown() and guide then
+					show()
+				end
+				if secureWaiting and frame:IsShown() then
 					updateSecure()
 				end
 				if sizeWaiting then
@@ -532,6 +554,7 @@ function ns.ShowGuide(itemId, at)
 		return
 	end
 	guide = g
+	haveAtOpen = ns.Ownership.State(itemId).have
 	local saved = progress()[itemId]
 	index = (at and g.steps[at] and at) or ((saved and g.steps[saved]) and saved) or firstOpenStep(ns.Progress.Done(g))
 	progress()[itemId] = index

@@ -408,6 +408,32 @@ local saved = ns.Notes[275682].steps[3].done
 ns.Notes[275682].steps[3].done = nil
 check(ns.Progress.Checks(ns.Steps.Build(275682).steps[3]).heard==true, "without it, any line from the slime counts")
 ns.Notes[275682].steps[3].done = saved
+-- getting it closes the guide
+local petCount = 0
+C_PetJournal.GetNumCollectedInfo=function() return petCount, 3 end
+local printed = {}
+local realPrint = print
+print=function(...) printed[#printed+1]=table.concat({...}," ") end
+check(gw.__shown, "guide open before learning the pet")
+petCount = 1 ev("NEW_PET_ADDED") FLUSH()
+print = realPrint
+check(not gw.__shown, "learning the pet closes the guide")
+check(table.concat(printed,"\n"):find("Excitable Slime: you have it now. Guide finished.",1,true), "and says so in chat")
+check(WorthCollectingDB.characters["Player-1-0001"].steps[275682]==nil, "and forgets where it was")
+check(WAYPOINT==nil, "and clears its waypoint")
+ns.ShowGuide(275682) FLUSH() ev("NEW_PET_ADDED") FLUSH()
+check(gw.__shown, "a guide opened for something you have stays open")
+petCount = 0
+gw:Hide()
+ns.ShowGuide(275682) FLUSH()
+InCombatLockdown=function() return true end
+petCount = 1 ev("NEW_PET_ADDED") FLUSH()
+check(gw.__shown, "combat: stays open")
+InCombatLockdown=function() return false end
+ev("PLAYER_REGEN_ENABLED") FLUSH()
+check(not gw.__shown, "closes once combat ends")
+petCount = 0
+C_PetJournal.GetNumCollectedInfo=function(sp) return 0, 3 end
 -- ownership
 check(ns.Ownership.State(280612).have==true, "torch in bags counts as owned")
 check(ns.Ownership.State(2411).have==true and ns.Ownership.State(2411).usable==true, "mount owned and rideable")

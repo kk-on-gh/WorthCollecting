@@ -65,6 +65,7 @@ local L = {
 	SPOTS = "%s, %d spots",
 	SPOT = "%s %.1f, %.1f",
 	COMBAT_WAIT = "Opens when combat ends.",
+	GUIDE_FINISHED = "%s: you have it now. Guide finished.",
 	ORIGIN = "Item data from ForeverDB %s.",
 
 	STEPS = {
