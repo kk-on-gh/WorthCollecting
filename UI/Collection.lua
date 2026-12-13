@@ -478,9 +478,10 @@ function ns.RefreshCollection()
 	if #guide.steps == 0 then
 		addRow(L.NO_STEPS, nil, nil, COLORS.locked)
 	end
+	local doneList = ns.Progress.Done(guide)
 	for i, step in ipairs(guide.steps) do
 		local main, text, tip = stepLines(step)
-		local done = ns.StepDone(step)
+		local done = doneList[i]
 		local color = done and COLORS.done or ((guiding == guide.item and current == i) and COLORS.current or COLORS.missing)
 		if done then
 			main = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t " .. main

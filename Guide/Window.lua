@@ -17,7 +17,7 @@ local ICONS = {
 }
 
 local frame
-local guide, index
+local guide, index, done, lastDone
 local pendingShow, secureWaiting, sizeWaiting
 local waypointKey
 
@@ -37,20 +37,13 @@ local function progress()
 	return me.steps
 end
 
-function ns.StepDone(step)
-	return step.type == "quest" and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
-		and C_QuestLog.IsQuestFlaggedCompleted(step.quest) or false
-end
-
--- the step after the last finished quest
-local function firstOpenStep()
-	local last = 0
-	for i, step in ipairs(guide.steps) do
-		if ns.StepDone(step) then
-			last = i
+local function firstOpenStep(list)
+	for i = 1, #guide.steps do
+		if not list[i] then
+			return i
 		end
 	end
-	return math.min(last + 1, math.max(#guide.steps, 1))
+	return math.max(#guide.steps, 1)
 end
 
 function ns.NearestSpot(target)
@@ -179,7 +172,7 @@ local function updateSecure()
 end
 
 local function stepTarget(step)
-	if not step or ns.StepDone(step) then
+	if not step or (done and step == guide.steps[index] and done[index]) then
 		return nil
 	end
 	return step.who
@@ -243,7 +236,35 @@ local function setWaypoint(step)
 	end
 end
 
-local function show()
+local show
+
+-- a step that just finished moves the guide on to the next one not done
+local function advance()
+	done = ns.Progress.Done(guide)
+	if done[index] and not lastDone then
+		for i = index + 1, #guide.steps do
+			if not done[i] then
+				index = i
+				progress()[guide.item] = i
+				break
+			end
+		end
+	end
+	lastDone = done[index]
+end
+
+function show(moved)
+	if moved then
+		done = ns.Progress.Done(guide)
+		lastDone = done[index]
+	else
+		advance()
+	end
+	ns.Progress.Watch(guide, index, function()
+		if not frame.folded then
+			show()
+		end
+	end)
 	local steps = guide.steps
 	local step = steps[index]
 	frame.title:SetText(guide.name or ns.ItemName(guide.item))
@@ -273,7 +294,7 @@ local function show()
 		end
 		frame.icon:SetTexture(icon)
 		local main, extra = ns.StepText(step)
-		if ns.StepDone(step) then
+		if done[index] then
 			main = main .. "  " .. ns.ColorText("(" .. L.DONE .. ")", ns.COLORS.have)
 		end
 		frame.next:SetText(main)
@@ -291,7 +312,7 @@ local function show()
 	end
 	updateSecure()
 	fitHeight()
-	ns.RefreshAll()
+	ns.RefreshMainWindow()
 end
 
 local function go(delta)
@@ -299,7 +320,7 @@ local function go(delta)
 	if guide and new >= 1 and new <= #guide.steps then
 		index = new
 		progress()[guide.item] = index
-		show()
+		show(true)
 	end
 end
 
@@ -452,9 +473,10 @@ local function build()
 	ns.SetSign(frame.minimize, "_")
 
 	frame:HookScript("OnHide", function()
+		ns.Progress.Watch(nil)
 		ns.Waypoints.Clear()
 		waypointKey = nil
-		ns.RefreshAll()
+		ns.RefreshMainWindow()
 	end)
 
 	-- distance changes as you move
@@ -486,7 +508,11 @@ local function build()
 				end
 			end
 		elseif event == "QUEST_TURNED_IN" and frame:IsShown() and guide then
-			C_Timer.After(0.5, show)
+			C_Timer.After(0.5, function()
+				if frame:IsShown() and guide then
+					show()
+				end
+			end)
 		end
 	end)
 end
@@ -507,13 +533,13 @@ function ns.ShowGuide(itemId, at)
 	end
 	guide = g
 	local saved = progress()[itemId]
-	index = (at and g.steps[at] and at) or ((saved and g.steps[saved]) and saved) or firstOpenStep()
+	index = (at and g.steps[at] and at) or ((saved and g.steps[saved]) and saved) or firstOpenStep(ns.Progress.Done(g))
 	progress()[itemId] = index
 	if frame.folded then
 		setFolded(false)
 	end
 	frame:Show()
-	show()
+	show(true)
 end
 
 function ns.RefreshGuide()

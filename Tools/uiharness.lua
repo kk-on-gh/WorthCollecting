@@ -212,6 +212,7 @@ POPUPS={}
 function StaticPopup_Show(k) POPUPS[#POPUPS+1]=k end function StaticPopup_Hide(k) POPUPS[#POPUPS+1]="-"..k end
 C_Timer={After=function(t,f) timers[#timers+1]=f end,NewTimer=function(t,f) local c={Cancel=function(s) s.x=true end} timers[#timers+1]=function() if not c.x then f() end end return c end,NewTicker=function() return {Cancel=function() end} end}
 function FLUSH() for _=1,20 do local l=timers timers={} if #l==0 then break end for _,f in ipairs(l) do f() end end end
+function PENDING() return #timers end
 tinsert=table.insert wipe=function(t) for k in pairs(t) do t[k]=nil end return t end
 strsplit=function(d,str,n) local out,start={},1 while true do if n and #out==n-1 then out[#out+1]=str:sub(start) break end local i=str:find(d,start,true) if not i then out[#out+1]=str:sub(start) break end out[#out+1]=str:sub(start,i-1) start=i+#d end return unpack(out) end strtrim=function(s) return s end date=os.date time=function() return 1000000 end
 date=function(f,t) return os.date("!"..f,t or 0) end
@@ -372,6 +373,38 @@ check(savedStep==4, "progress saved per character GUID: "..tostring(savedStep))
 -- a step row opens the guide there
 stepRows[2].__scripts.OnClick(stepRows[2]) FLUSH()
 check(WorthCollectingDB.characters["Player-1-0001"].steps[275682]==2, "clicking a step opens the guide on it")
+check(PENDING()==0, "nothing keeps refreshing while the guide is open: "..PENDING().." timers")
+-- moving on by itself
+local function stepNow() return WorthCollectingDB.characters["Player-1-0001"].steps[275682] end
+local slimeNpc = ns.Data.NpcByName("Excitable Slime")
+check(slimeNpc ~= nil, "the dance step's slime has an NPC ID")
+stepRows[1].__scripts.OnClick(stepRows[1]) FLUSH()
+check(stepNow()==1, "back on the buy step")
+BAGS[278265]=1 ev("BAG_UPDATE_DELAYED") FLUSH()
+check(stepNow()==2, "sludge in your bags moves the guide to finding the slime: "..tostring(stepNow()))
+local realGUID, realName = UnitGUID, UnitName
+UnitGUID=function(u) if u=="target" then return "Creature-0-1-2-3-"..slimeNpc.."-0000AAAA" end return "Player-1-0001" end
+UnitName=function(u) return u=="target" and "Excitable Slime" or "Me" end
+ev("PLAYER_TARGET_CHANGED") FLUSH()
+check(stepNow()==3, "targeting a slime moves on to dancing: "..tostring(stepNow()))
+UnitGUID, UnitName = realGUID, realName
+ev("CHAT_MSG_MONSTER_EMOTE", "Boyle sighs.", "Boyle", "", "", "", "", 0, 0, "", 0, 0, "Creature-0-1-2-3-1-0000BBBB") FLUSH()
+check(stepNow()==3, "someone else's chat doesn't count")
+ev("CHAT_MSG_MONSTER_EMOTE", "%s wriggles at you.", "Excitable Slime", "", "", "", "", 0, 0, "", 0, 0, "Creature-0-1-2-3-"..slimeNpc.."-0000AAAA") FLUSH()
+check(stepNow()==4, "the slime emoting back moves on to the quest: "..tostring(stepNow()))
+check(ns.Debug.Report():find("wriggles at you",1,true), "the slime's line is in the debug report for curators")
+stepRows[1].__scripts.OnClick(stepRows[1]) FLUSH()
+ev("BAG_UPDATE_DELAYED") FLUSH()
+check(stepNow()==1, "going back by hand stays put on a done step")
+check(PENDING()==0, "no refresh loop after moving on")
+BAGS[278265]=nil
+-- curated done
+local g = ns.Steps.Build(275682)
+check(ns.Progress.Checks(g.steps[1]).item==278265 and ns.Progress.Checks(g.steps[2]).target==true and ns.Progress.Checks(g.steps[3]).heard==true, "default checks: bags, target, chat")
+ns.Notes[275682].steps[3].done = { heard = "wriggles" }
+g = ns.Steps.Build(275682)
+check(ns.Progress.Checks(g.steps[3]).heard=="wriggles", "a curated done replaces the default")
+ns.Notes[275682].steps[3].done = nil
 -- ownership
 check(ns.Ownership.State(280612).have==true, "torch in bags counts as owned")
 check(ns.Ownership.State(2411).have==true and ns.Ownership.State(2411).usable==true, "mount owned and rideable")

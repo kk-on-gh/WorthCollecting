@@ -1,5 +1,5 @@
 -- Curated notes, keyed by item ID. GPL-3.0 like the rest of the addon.
--- Only what the data can't say. Fields and how to write a tip: see CONTRIBUTING.md.
+-- Only what the data can't say. Fields, done = { ... } and how to write a tip: see CONTRIBUTING.md.
 -- A step or tip without verified = { who, when } shows as "not yet confirmed".
 local _, ns = ...
 

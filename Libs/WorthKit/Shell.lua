@@ -463,11 +463,13 @@ function ns.SelectMainTab(id)
 	return true
 end
 
-local refreshPending = false
+local refreshPending, alwaysPending = false, false
 
 local function refreshAllNow()
 	refreshPending = false
-	if ns.kit.window and ns.kit.window.refreshAlways then
+	local always = alwaysPending
+	alwaysPending = false
+	if always and ns.kit.window and ns.kit.window.refreshAlways then
 		ns.kit.window.refreshAlways()
 	end
 	if not ns.IsMainWindowShown() then
@@ -485,6 +487,12 @@ end
 
 -- coalesced: game events fire in bursts
 function ns.RefreshAll()
+	alwaysPending = true
+	ns.RefreshMainWindow()
+end
+
+-- the main window only, for what refreshAlways itself redraws
+function ns.RefreshMainWindow()
 	if refreshPending then
 		return
 	end

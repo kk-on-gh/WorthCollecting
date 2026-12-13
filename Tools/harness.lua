@@ -124,5 +124,18 @@ for _, id in ipairs(ns.Data.Collectibles()) do
 	end
 end
 
+-- curated notes use only fields the addon reads
+local STEP_FIELDS = { buy = 1, quest = 1, find = 1, map = 1, action = 1, target = 1, use = 1, wait = 1, tip = 1, verified = 1, done = 1 }
+local DONE_FIELDS = { quest = 1, item = 1, count = 1, aura = 1, target = 1, heard = 1, from = 1, manual = 1 }
+for itemId, note in pairs(ns.Notes) do
+	for i, c in ipairs(note.steps or {}) do
+		for k in pairs(c) do
+			check(STEP_FIELDS[k], ("note %d step %d: unknown field %s"):format(itemId, i, tostring(k)))
+		end
+		for k in pairs(c.done or {}) do
+			check(DONE_FIELDS[k], ("note %d step %d: unknown done field %s"):format(itemId, i, tostring(k)))
+		end
+	end
+end
 print(("%d checks, %d failed (%d guides built)"):format(checks, failures, built))
 os.exit(failures == 0 and 0 or 1)
