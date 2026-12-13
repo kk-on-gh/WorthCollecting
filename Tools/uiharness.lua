@@ -390,9 +390,11 @@ check(stepNow()==3, "targeting a slime moves on to dancing: "..tostring(stepNow(
 UnitGUID, UnitName = realGUID, realName
 ev("CHAT_MSG_MONSTER_EMOTE", "Boyle sighs.", "Boyle", "", "", "", "", 0, 0, "", 0, 0, "Creature-0-1-2-3-1-0000BBBB") FLUSH()
 check(stepNow()==3, "someone else's chat doesn't count")
-ev("CHAT_MSG_MONSTER_EMOTE", "%s wriggles at you.", "Excitable Slime", "", "", "", "", 0, 0, "", 0, 0, "Creature-0-1-2-3-"..slimeNpc.."-0000AAAA") FLUSH()
+ev("CHAT_MSG_MONSTER_EMOTE", "%s wobbles.", "Excitable Slime", "", "", "", "", 0, 0, "", 0, 0, "Creature-0-1-2-3-"..slimeNpc.."-0000AAAA") FLUSH()
+check(stepNow()==3, "other slime chatter doesn't count once the note names the words")
+ev("CHAT_MSG_MONSTER_EMOTE", "%s wriggles in place while facing you. Maybe you should inspect it?", "Excitable Slime", "", "", "", "", 0, 0, "", 0, 0, "Creature-0-1-2-3-"..slimeNpc.."-0000AAAA") FLUSH()
 check(stepNow()==4, "the slime emoting back moves on to the quest: "..tostring(stepNow()))
-check(ns.Debug.Report():find("wriggles at you",1,true), "the slime's line is in the debug report for curators")
+check(ns.Debug.Report():find("wriggles in place",1,true), "the slime's line is in the debug report for curators")
 stepRows[1].__scripts.OnClick(stepRows[1]) FLUSH()
 ev("BAG_UPDATE_DELAYED") FLUSH()
 check(stepNow()==1, "going back by hand stays put on a done step")
@@ -400,11 +402,12 @@ check(PENDING()==0, "no refresh loop after moving on")
 BAGS[278265]=nil
 -- curated done
 local g = ns.Steps.Build(275682)
-check(ns.Progress.Checks(g.steps[1]).item==278265 and ns.Progress.Checks(g.steps[2]).target==true and ns.Progress.Checks(g.steps[3]).heard==true, "default checks: bags, target, chat")
-ns.Notes[275682].steps[3].done = { heard = "wriggles" }
-g = ns.Steps.Build(275682)
-check(ns.Progress.Checks(g.steps[3]).heard=="wriggles", "a curated done replaces the default")
+check(ns.Progress.Checks(g.steps[1]).item==278265 and ns.Progress.Checks(g.steps[2]).target==true, "default checks: bags, target")
+check(ns.Progress.Checks(g.steps[3]).heard=="wriggles in place", "the slime note's done replaces the default chat check")
+local saved = ns.Notes[275682].steps[3].done
 ns.Notes[275682].steps[3].done = nil
+check(ns.Progress.Checks(ns.Steps.Build(275682).steps[3]).heard==true, "without it, any line from the slime counts")
+ns.Notes[275682].steps[3].done = saved
 -- ownership
 check(ns.Ownership.State(280612).have==true, "torch in bags counts as owned")
 check(ns.Ownership.State(2411).have==true and ns.Ownership.State(2411).usable==true, "mount owned and rideable")

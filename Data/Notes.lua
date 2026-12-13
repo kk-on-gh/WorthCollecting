@@ -8,7 +8,8 @@ ns.Notes = {
 		steps = {
 			{ buy = 278265, tip = "Buy one first: the slime loses interest fast." },
 			{ find = "Excitable Slime", map = 1458, tip = "They swim in the green canal. Stand on the bank, you can't dance in water." },
-			{ action = "dance", target = "Excitable Slime", tip = "Keep dancing until it wriggles at you in chat. The ! often doesn't show." },
+			{ action = "dance", target = "Excitable Slime", done = { heard = "wriggles in place" },
+				tip = "Keep dancing until chat says it wriggles in place while facing you, then right-click it. The ! often doesn't show." },
 			{ quest = 97583, tip = "Anyone nearby can take the quest once it wriggles." },
 		},
 		after = "Target your slime and /dance: it dances back.",
