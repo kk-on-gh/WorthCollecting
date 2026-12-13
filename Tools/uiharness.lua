@@ -453,6 +453,15 @@ DONE[97583]=true WorthCollectingDB.characters["Player-1-0001"].steps[275682]=nil
 ns.ShowGuide(275682)
 check(WorthCollectingDB.characters["Player-1-0001"].steps[275682]==#stepRows, "slime done: opens on the last step")
 DONE[97583]=nil
+-- a step with no place says so, or what the note says
+ns.SelectItem(19450) FLUSH()
+local function rowTexts() local t = {} for _,o in ipairs(order) do if o.stepIndex and o.__shown and o.text then t[#t+1]=o.text.__text or "" end end return t end
+local jt = rowTexts()
+check(jt[1] and jt[1]:find("Blackrock Depths, behind the bar",1,true), "Jubling buy step shows the note's where: "..tostring(jt[1]))
+local jnote = ns.Notes[19450] ns.Notes[19450] = nil ns.RefreshAll() FLUSH()
+jt = rowTexts()
+check(jt[1] and jt[1]:find("Location not known yet",1,true), "without a note it says the location isn't known: "..tostring(jt[1]))
+ns.Notes[19450] = jnote ns.RefreshAll() FLUSH()
 -- other tabs
 ns.SelectMainTab("options") FLUSH()
 local opt = {}

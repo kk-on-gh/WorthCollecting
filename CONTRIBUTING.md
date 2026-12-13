@@ -33,6 +33,7 @@ A `buy` or `quest` step that's already in the data is matched to it, and the dat
 Any step can also have:
 
 - `tip = "text"`: shown under the step.
+- `where = "text"`: where it is, when the data doesn't say (inside dungeons, mostly). Without it, such a step says "Location not known yet".
 - `verified = { who = "name", when = "2026-12-12" }`: you checked it in game. Without it, the tip shows "Not yet confirmed".
 - `done = { ... }`: how Worth Collecting knows the step is finished, so the guide moves on by itself.
 

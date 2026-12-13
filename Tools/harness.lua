@@ -124,8 +124,15 @@ for _, id in ipairs(ns.Data.Collectibles()) do
 	end
 end
 
+-- Jubling: the bartender has no spots in the data, the note says where
+for _, fac in ipairs({ "H", "A" }) do
+	local j = ns.Steps.Build(19450, fac)
+	check(j and #j.steps == 2 and j.steps[1].type == "buy" and j.steps[1].who and j.steps[1].who.name == "Plugger Spazzring"
+		and not j.steps[1].who.map and j.steps[1].where, "jubling " .. fac .. ": buy from Plugger, no spots, curated where")
+	check(j.steps[2].type == "quest" and j.steps[2].quest == 7946 and j.steps[2].who.name == "Morja", "jubling " .. fac .. ": quest from Morja")
+end
 -- curated notes use only fields the addon reads
-local STEP_FIELDS = { buy = 1, quest = 1, find = 1, map = 1, action = 1, target = 1, use = 1, wait = 1, tip = 1, verified = 1, done = 1 }
+local STEP_FIELDS = { buy = 1, quest = 1, find = 1, map = 1, action = 1, target = 1, use = 1, wait = 1, tip = 1, verified = 1, done = 1, where = 1 }
 local DONE_FIELDS = { quest = 1, item = 1, count = 1, aura = 1, target = 1, heard = 1, from = 1, manual = 1 }
 for itemId, note in pairs(ns.Notes) do
 	for i, c in ipairs(note.steps or {}) do

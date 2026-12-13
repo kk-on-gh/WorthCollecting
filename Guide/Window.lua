@@ -195,6 +195,11 @@ local function whereLine(step)
 	if spots > 1 then
 		parts[#parts + 1] = L.SPOT_COUNT:format(spots)
 	end
+	if step.where then
+		parts[#parts + 1] = step.where
+	elseif not target.map then
+		parts[#parts + 1] = L.NO_LOCATION
+	end
 	return table.concat(parts, SEP)
 end
 

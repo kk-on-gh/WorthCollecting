@@ -277,7 +277,7 @@ local function curatedStep(c, data, faction)
 		end
 	elseif c.action then
 		local id = D.NpcByName(c.target, relatedNpcs(data))
-		step = { type = "action", action = c.action, who = { kind = "npc", id = id, name = c.target } }
+		step = { type = "action", action = c.action, who = id and target("npc", id, c.map) or { kind = "npc", name = c.target } }
 	elseif c.use then
 		step = { type = "use", item = c.use }
 	else
@@ -287,7 +287,7 @@ local function curatedStep(c, data, faction)
 	for k, v in pairs(step) do
 		copy[k] = v
 	end
-	copy.tip, copy.verified, copy.curated, copy.done = c.tip, c.verified, true, c.done
+	copy.tip, copy.verified, copy.curated, copy.done, copy.where = c.tip, c.verified, true, c.done, c.where
 	return copy, match
 end
 

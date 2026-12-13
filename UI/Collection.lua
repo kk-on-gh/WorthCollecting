@@ -389,6 +389,11 @@ local function stepLines(step)
 	if where then
 		bits[#bits + 1] = where
 	end
+	if step.where then
+		bits[#bits + 1] = step.where
+	elseif step.who and not where then
+		bits[#bits + 1] = L.NO_LOCATION
+	end
 	local tip
 	if step.tip then
 		tip = step.tip .. (ns.Steps.Unconfirmed(step) and ("  " .. ns.ColorText("(" .. L.UNCONFIRMED .. ")", COLORS.missing)) or "")

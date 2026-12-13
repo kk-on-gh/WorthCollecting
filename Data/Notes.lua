@@ -24,6 +24,13 @@ ns.Notes = {
 		after = "Lights a torch for 5 minutes. Use it in the Ruins of Ban'aethal on Zephras Isle for the Dawn Waker secret.",
 	},
 
+	[19450] = { -- A Jubling's Tiny Home
+		steps = {
+			{ buy = 11325, where = "Blackrock Depths, behind the bar in the Grim Guzzler" },
+			{ quest = 7946, tip = "Morja is only there while the Darkmoon Faire is in town." },
+		},
+	},
+
 	[211527] = { -- Cozy Sleeping Bag
 		kind = "keep",
 		steps = {

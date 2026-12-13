@@ -44,6 +44,7 @@ local L = {
 	SPOT_COUNT = "%d spots",
 	WAYS = { quest = "Quest", vendor = "Vendor", drop = "Drop", object = "Found in the world", container = "Inside another item" },
 	NO_SOURCE = "Source not known yet",
+	NO_LOCATION = "Location not known yet",
 	IN_ZONE = "%s in %s",
 	FUN_KINDS = { keep = "Keep one", stock = "Used up", key = "Opens something else" },
 
