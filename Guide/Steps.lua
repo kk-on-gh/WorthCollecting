@@ -325,7 +325,7 @@ end
 local function finish(steps)
 	for _, s in ipairs(steps) do
 		local who = s.who
-		if who and who.kind == "npc" and who.name and not who.pet and s.type ~= "action" then
+		if who and who.kind == "npc" and who.name and not who.pet then
 			s.find = who.name
 		end
 	end

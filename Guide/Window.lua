@@ -1,17 +1,30 @@
--- Guide window: one step at a time, with Go, Find and action buttons.
--- Find and action are secure (targeting is protected), so this window can't open, close or change them mid-fight.
+-- The guide window, like Worth Preparing's Guide Me: one step at a time, stays up while you play.
+-- Find and the action button are secure (targeting is protected): the window can't open, resize or change them mid-fight.
 local _, ns = ...
 local Skin, L, D = ns.Skin, ns.L, ns.Data
 
-local WIDTH, HEIGHT = 340, 270
-local ORANGE = "|cffff9933"
+local MIN_W, MAX_W = 300, 600
 local MARKER = 1
+local SEP = "  \194\183  "
+local ICONS = {
+	quest = "Interface\\GossipFrame\\AvailableQuestIcon",
+	buy = "Interface\\GossipFrame\\VendorGossipIcon",
+	kill = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8",
+	loot = "Interface\\GossipFrame\\BankerGossipIcon",
+	open = "Interface\\GossipFrame\\BankerGossipIcon",
+	find = "Interface\\Common\\UI-Searchbox-Icon",
+	action = "Interface\\GossipFrame\\GossipGossipIcon",
+	wait = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+}
 
-local frame, icon, title, stateLine, stepOf, prevButton, nextButton
-local mainText, extraText, whereText, tipText, tagText, afterText
-local goButton, findButton, actionButton
+local frame
 local guide, index
-local pendingShow, secureWaiting
+local pendingShow, secureWaiting, sizeWaiting
+local waypointKey
+
+local function inCombat()
+	return InCombatLockdown ~= nil and InCombatLockdown()
+end
 
 local function progress()
 	local guid = UnitGUID and UnitGUID("player")
@@ -25,7 +38,7 @@ local function progress()
 	return me.steps
 end
 
-local function questDone(step)
+function ns.StepDone(step)
 	return step.type == "quest" and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
 		and C_QuestLog.IsQuestFlaggedCompleted(step.quest) or false
 end
@@ -34,11 +47,37 @@ end
 local function firstOpenStep()
 	local last = 0
 	for i, step in ipairs(guide.steps) do
-		if questDone(step) then
+		if ns.StepDone(step) then
 			last = i
 		end
 	end
 	return math.min(last + 1, math.max(#guide.steps, 1))
+end
+
+function ns.NearestSpot(target)
+	local spots = target and target.spots
+	if not (target and target.map and spots and #spots >= 2) then
+		return nil
+	end
+	local best, bestDist
+	for i = 1, #spots - 1, 2 do
+		local spot = { mapID = target.map, x = spots[i] / 1000, y = spots[i + 1] / 1000 }
+		local dist = ns.Waypoints.Distance(spot)
+		if not best or (dist and (not bestDist or dist < bestDist)) then
+			best, bestDist = spot, dist
+		end
+	end
+	return best, bestDist
+end
+
+local function formatDistance(yards)
+	if not yards then
+		return nil
+	end
+	if yards >= 1000 then
+		return string.format("%.1fk yd", yards / 1000)
+	end
+	return math.floor(yards + 0.5) .. " yd"
 end
 
 local function canPing()
@@ -48,7 +87,7 @@ end
 local function findMacro(name)
 	local lines = { "/cleartarget", "/targetexact " .. name, "/tm [@target,exists] " .. MARKER }
 	if canPing() then
-		lines[#lines + 1] = "/ping [@target,exists] attack"
+		lines[#lines + 1] = "/ping [@target,harm] attack; [@target,exists] assist"
 	end
 	return table.concat(lines, "\n")
 end
@@ -71,101 +110,155 @@ local function setMacro(button, macro)
 	button.macro = macro
 end
 
+local function layoutButtons()
+	local prev
+	for _, b in ipairs({ frame.map, frame.find, frame.action }) do
+		if b:IsShown() then
+			b:ClearAllPoints()
+			if prev then
+				b:SetPoint("LEFT", prev, "RIGHT", 6, 0)
+			else
+				b:SetPoint("BOTTOMLEFT", 16, 14)
+			end
+			prev = b
+		end
+	end
+end
+
 local function updateSecure()
-	if InCombatLockdown() then
+	if inCombat() then
 		secureWaiting = true
 		return
 	end
 	secureWaiting = false
 	local step = guide and guide.steps[index]
 	local find = step and step.find
-	setMacro(findButton, find and findMacro(find) or nil)
-	findButton.target = find
-	findButton:SetShown(find ~= nil)
-	local action = step and step.type == "action" and actionMacro(step)
-	setMacro(actionButton, action or nil)
-	actionButton:SetShown(action ~= nil and action ~= false)
+	setMacro(frame.find, find and findMacro(find) or nil)
+	frame.find.target = find
+	frame.find:SetShown(find ~= nil)
+	local action = step and step.type == "action" and actionMacro(step) or nil
+	setMacro(frame.action, action)
+	frame.action:SetShown(action ~= nil)
 	if action then
-		actionButton:SetText(L.ACTIONS[step.action])
+		frame.action:SetText(L.ACTIONS[step.action])
 	end
-end
-
-local function nearestSpot(target)
-	local spots = target and target.spots
-	if not (target and target.map and spots and #spots >= 2) then
-		return nil
-	end
-	local best, bestDist
-	for i = 1, #spots - 1, 2 do
-		local spot = { mapID = target.map, x = spots[i] / 1000, y = spots[i + 1] / 1000 }
-		local dist = ns.Waypoints.Distance(spot)
-		if not best or (dist and (not bestDist or dist < bestDist)) then
-			best, bestDist = spot, dist
-		end
-	end
-	return best
+	layoutButtons()
 end
 
 local function stepTarget(step)
-	if not step then
-		return nil
-	end
-	if step.type == "quest" and questDone(step) then
+	if not step or ns.StepDone(step) then
 		return nil
 	end
 	return step.who
 end
 
+local function whereLine(step)
+	local target = stepTarget(step)
+	if not target then
+		return ""
+	end
+	local parts = {}
+	if target.map then
+		parts[#parts + 1] = ns.MapName(target.map)
+	end
+	local _, dist = ns.NearestSpot(target)
+	if dist then
+		parts[#parts + 1] = formatDistance(dist)
+	end
+	local spots = target.spots and #target.spots / 2 or 0
+	if spots > 1 then
+		parts[#parts + 1] = L.SPOT_COUNT:format(spots)
+	end
+	return table.concat(parts, SEP)
+end
+
+local function contentHeight()
+	local h = 44
+	for _, fs in ipairs({ frame.progress, frame.next, frame.where, frame.extra, frame.tip }) do
+		local text = fs:GetText()
+		if text and text ~= "" then
+			h = h + fs:GetStringHeight() + 4
+		end
+	end
+	return math.max(h + 48, 128)
+end
+
+local function fitHeight()
+	if inCombat() then
+		sizeWaiting = true
+		return
+	end
+	sizeWaiting = false
+	local left, top = frame:GetLeft(), frame:GetTop()
+	frame:SetHeight(frame.folded and 52 or contentHeight())
+	if left and top then
+		frame:ClearAllPoints()
+		frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+	end
+end
+
+local function setWaypoint(step)
+	local target = stepTarget(step)
+	local spot = target and ns.NearestSpot(target)
+	local key = spot and (guide.item .. ":" .. index) or nil
+	if key == waypointKey then
+		return
+	end
+	waypointKey = key
+	if spot then
+		ns.Waypoints.Set(spot, (ns.StepText(step)))
+	end
+end
+
 local function show()
 	local steps = guide.steps
 	local step = steps[index]
-	local item = D.Item(guide.item)
-	icon:SetTexture(item and item.icon or 134400)
-	title:SetText(guide.name or ns.ItemName(guide.item))
+	frame.title:SetText(guide.name or ns.ItemName(guide.item))
 
-	local state = ns.Ownership.State(guide.item)
-	local parts = { L.KIND_ONE[item and item.k] or "" }
-	if guide.note and guide.note.kind and L.FUN_KINDS[guide.note.kind] then
-		parts[#parts + 1] = L.FUN_KINDS[guide.note.kind]
+	local short, _, color = ns.Verdict(guide.item, guide.onlyFor)
+	local parts = {}
+	if step then
+		parts[#parts + 1] = L.STEP_OF:format(index, #steps)
 	end
-	if state.have then
-		parts[#parts + 1] = state.usable == false and L.CANT_RIDE or L.HAVE
-	elseif state.have == false then
-		parts[#parts + 1] = L.MISSING
-	end
-	if guide.onlyFor then
-		parts[#parts + 1] = ORANGE .. L.ONLY:format(ns.FACTION_NAMES[guide.onlyFor] or guide.onlyFor) .. "|r"
-	end
-	stateLine:SetText(table.concat(parts, "  |  "))
+	parts[#parts + 1] = ns.ColorText(short, color)
+	frame.progress:SetText(table.concat(parts, SEP))
 
 	if not step then
-		stepOf:SetText("")
-		mainText:SetText(L.NO_STEPS)
-		extraText:SetText("")
-		whereText:SetText("")
-		tipText:SetText("")
-		tagText:SetText("")
-		prevButton:Disable()
-		nextButton:Disable()
-		goButton:Hide()
+		frame.icon:SetTexture(nil)
+		frame.next:SetText(L.NO_STEPS)
+		frame.where:SetText("")
+		frame.extra:SetText("")
+		frame.tip:SetText("")
+		frame.back:Disable()
+		frame.forward:Disable()
+		frame.map:Hide()
 	else
-		stepOf:SetText(L.STEP_OF:format(index, #steps))
-		local main, extra = ns.StepText(step)
-		if questDone(step) then
-			main = main .. "  |cff59e673(" .. L.DONE .. ")|r"
+		local icon = ICONS[step.type]
+		if step.type == "use" or step.type == "buy" and not step.who then
+			local item = D.Item(step.item)
+			icon = item and item.icon or icon
 		end
-		mainText:SetText(main)
-		extraText:SetText(extra or "")
-		whereText:SetText(ns.WhereText(step.who) or "")
-		tipText:SetText(step.tip or "")
-		tagText:SetText(ns.Steps.Unconfirmed(step) and (ORANGE .. L.UNCONFIRMED .. "|r") or "")
-		prevButton:SetEnabled(index > 1)
-		nextButton:SetEnabled(index < #steps)
-		goButton:SetShown(nearestSpot(stepTarget(step)) ~= nil)
+		frame.icon:SetTexture(icon)
+		local main, extra = ns.StepText(step)
+		if ns.StepDone(step) then
+			main = main .. "  " .. ns.ColorText("(" .. L.DONE .. ")", ns.COLORS.have)
+		end
+		frame.next:SetText(main)
+		frame.where:SetText(whereLine(step))
+		frame.extra:SetText(extra or "")
+		local tip = step.tip or (index == #steps and guide.after and (L.AFTER .. ": " .. guide.after)) or ""
+		if step.tip and ns.Steps.Unconfirmed(step) then
+			tip = tip .. "  " .. ns.ColorText("(" .. L.UNCONFIRMED .. ")", ns.COLORS.missing)
+		end
+		frame.tip:SetText(tip)
+		frame.back:SetEnabled(index > 1)
+		frame.forward:SetEnabled(index < #steps)
+		frame.map:SetShown(ns.NearestSpot(stepTarget(step)) ~= nil)
+		setWaypoint(step)
 	end
-	local after = guide.after
-	afterText:SetText(after and (index == #steps or state.have) and (L.AFTER .. ": " .. after) or "")
 	updateSecure()
+	fitHeight()
+	ns.RefreshAll()
 end
 
 local function go(delta)
@@ -179,103 +272,185 @@ end
 
 local function secureButton(name, width)
 	local b = CreateFrame("Button", name, frame, "SecureActionButtonTemplate,UIPanelButtonTemplate")
-	b:SetSize(width, 22)
+	b:SetSize(width, 20)
 	b:RegisterForClicks("AnyUp", "AnyDown")
 	Skin.Button(b)
 	return b
 end
 
+local function savedWidth()
+	local size = ns.GetSettings().guideWindowSize
+	return math.max(MIN_W, size and size.w or 320)
+end
+
+local function createGrip()
+	local grip = CreateFrame("Button", nil, frame)
+	frame.grip = grip
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", -4, 4)
+	grip:SetNormalTexture("Interface/ChatFrame/UI-ChatIM-SizeGrabber-Up")
+	grip:SetHighlightTexture("Interface/ChatFrame/UI-ChatIM-SizeGrabber-Highlight")
+	grip:SetPushedTexture("Interface/ChatFrame/UI-ChatIM-SizeGrabber-Down")
+	Skin.ResizeGrip(grip)
+	local startX, startW
+	grip:SetScript("OnMouseDown", function(self)
+		if inCombat() then
+			return
+		end
+		self.dragging = true
+		local left, top = frame:GetLeft(), frame:GetTop()
+		frame:ClearAllPoints()
+		frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		startX = GetCursorPosition() / frame:GetEffectiveScale()
+		startW = frame:GetWidth()
+		self:SetScript("OnUpdate", function()
+			local x = GetCursorPosition() / frame:GetEffectiveScale()
+			frame:SetWidth(math.max(MIN_W, math.min(MAX_W, startW + (x - startX))))
+			frame:SetHeight(contentHeight())
+		end)
+	end)
+	grip:SetScript("OnMouseUp", function(self)
+		if not self.dragging then
+			return
+		end
+		self.dragging = nil
+		self:SetScript("OnUpdate", nil)
+		ns.GetSettings().guideWindowSize = { w = math.floor(frame:GetWidth() + 0.5) }
+		ns.SavePopupPosition(frame, "guideWindow")
+	end)
+end
+
+local function setFolded(folded)
+	if inCombat() then
+		return
+	end
+	frame.folded = folded
+	for _, part in ipairs({ frame.progress, frame.iconHolder, frame.next, frame.where, frame.extra, frame.tip,
+		frame.map, frame.back, frame.forward, frame.grip }) do
+		part:SetShown(not folded)
+	end
+	if folded then
+		frame.find:Hide()
+		frame.action:Hide()
+		ns.SetSign(frame.minimize, "+")
+	else
+		ns.SetSign(frame.minimize, "_")
+		show()
+	end
+	fitHeight()
+end
+
 local function build()
-	frame = ns.CreatePopupFrame(ns.name .. "GuideWindow", WIDTH, HEIGHT, "", "guide")
+	frame = ns.CreatePopupFrame(ns.name .. "GuideWindow", savedWidth(), 128, "", "guideWindow")
+	local settings = ns.GetSettings()
+	frame:SetScale(settings.guideScale or 1)
+	frame:SetAlpha(settings.guideAlpha or 1)
+	ns.RestorePopupPosition(frame, "guideWindow", "TOP", "TOP", 280, -70)
+	-- stays up while you play: not closed by Escape, and under dialogs
+	for i = #UISpecialFrames, 1, -1 do
+		if UISpecialFrames[i] == frame:GetName() then
+			table.remove(UISpecialFrames, i)
+		end
+	end
 	frame:SetFrameStrata("MEDIUM")
 
-	icon = frame:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(28, 28)
-	icon:SetPoint("TOPLEFT", 16, -14)
-	title = frame.title
-	title:ClearAllPoints()
-	title:SetPoint("LEFT", icon, "RIGHT", 8, 6)
-	title:SetPoint("RIGHT", -30, 0)
-	title:SetJustifyH("LEFT")
-	title:SetWordWrap(false)
-	stateLine = ns.CreateLabel(frame, "", "GameFontDisableSmall")
-	stateLine:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-	stateLine:SetPoint("RIGHT", -16, 0)
+	frame.progress = ns.CreateLabel(frame, "", "GameFontDisableSmall")
+	frame.progress:SetPoint("TOPLEFT", 18, -44)
+	frame.progress:SetPoint("RIGHT", -18, 0)
 
-	prevButton = ns.CreateButton(frame, L.PREV, 60, 20, function() go(-1) end)
-	prevButton:SetPoint("TOPLEFT", 16, -50)
-	nextButton = ns.CreateButton(frame, L.NEXT, 60, 20, function() go(1) end)
-	nextButton:SetPoint("TOPRIGHT", -16, -50)
-	stepOf = ns.CreateLabel(frame, "", "GameFontNormalSmall")
-	stepOf:SetPoint("CENTER", frame, "TOP", 0, -60)
-	stepOf:SetJustifyH("CENTER")
+	-- on its own frame: the skins fade textures sitting on the window itself
+	local iconHolder = CreateFrame("Frame", nil, frame)
+	frame.iconHolder = iconHolder
+	iconHolder:SetSize(18, 18)
+	iconHolder:SetPoint("TOPLEFT", frame.progress, "BOTTOMLEFT", 0, -4)
+	frame.icon = iconHolder:CreateTexture(nil, "ARTWORK")
+	frame.icon:SetAllPoints()
 
-	mainText = ns.CreateLabel(frame, "", "GameFontHighlight")
-	mainText:SetPoint("TOPLEFT", 18, -80)
-	mainText:SetPoint("RIGHT", -18, 0)
-	extraText = ns.CreateLabel(frame, "", "GameFontHighlightSmall")
-	extraText:SetPoint("TOPLEFT", mainText, "BOTTOMLEFT", 0, -4)
-	extraText:SetPoint("RIGHT", -18, 0)
-	whereText = ns.CreateLabel(frame, "", "GameFontNormalSmall")
-	whereText:SetPoint("TOPLEFT", extraText, "BOTTOMLEFT", 0, -4)
-	whereText:SetPoint("RIGHT", -18, 0)
-	tipText = ns.CreateLabel(frame, "", "GameFontHighlightSmall")
-	tipText:SetPoint("TOPLEFT", whereText, "BOTTOMLEFT", 0, -8)
-	tipText:SetPoint("RIGHT", -18, 0)
-	tipText:SetTextColor(0.85, 0.85, 0.7)
-	tagText = ns.CreateLabel(frame, "", "GameFontNormalSmall")
-	tagText:SetPoint("TOPLEFT", tipText, "BOTTOMLEFT", 0, -2)
+	frame.next = ns.CreateLabel(frame, "", "GameFontHighlight")
+	frame.next:SetPoint("TOPLEFT", iconHolder, "TOPRIGHT", 6, -1)
+	frame.next:SetPoint("RIGHT", -18, 0)
+	frame.next:SetWordWrap(true)
 
-	goButton = ns.CreateButton(frame, L.GO, 70, 22, function()
-		local spot = nearestSpot(stepTarget(guide.steps[index]))
+	frame.where = ns.CreateLabel(frame, "", "GameFontHighlightSmall")
+	frame.where:SetPoint("TOPLEFT", frame.next, "BOTTOMLEFT", 0, -4)
+	frame.where:SetPoint("RIGHT", -18, 0)
+	frame.where:SetWordWrap(true)
+
+	frame.extra = ns.CreateLabel(frame, "", "GameFontHighlightSmall")
+	frame.extra:SetPoint("TOPLEFT", frame.where, "BOTTOMLEFT", 0, -4)
+	frame.extra:SetPoint("RIGHT", -18, 0)
+	frame.extra:SetWordWrap(true)
+
+	frame.tip = ns.CreateLabel(frame, "", "GameFontHighlightSmall")
+	frame.tip:SetPoint("TOPLEFT", frame.extra, "BOTTOMLEFT", 0, -4)
+	frame.tip:SetPoint("RIGHT", -18, 0)
+	frame.tip:SetWordWrap(true)
+	frame.tip:SetTextColor(0.55, 0.8, 1)
+
+	frame.map = ns.CreateButton(frame, L.MAP, 56, 20, function()
+		local spot = ns.NearestSpot(stepTarget(guide.steps[index]))
 		if spot then
-			ns.Waypoints.Set(spot, ns.StepText(guide.steps[index]))
+			ns.Waypoints.OpenMap(spot)
 		end
-	end, L.GO_TIP)
-	goButton:SetPoint("BOTTOMLEFT", 16, 40)
+	end, L.MAP_TIP)
+	frame.map:SetPoint("BOTTOMLEFT", 16, 14)
 
-	findButton = secureButton(ns.name .. "FindButton", 70)
-	findButton:SetText(L.FIND)
-	findButton:SetPoint("LEFT", goButton, "RIGHT", 6, 0)
-	findButton:SetScript("OnEnter", function(self)
+	frame.find = secureButton(ns.name .. "FindButton", 56)
+	frame.find:SetText(L.FIND)
+	frame.find:SetScript("OnEnter", function(self)
 		if self.target then
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
 			GameTooltip:SetText(L.FIND_TIP:format(self.target), 1, 1, 1, 1, true)
 			GameTooltip:Show()
 		end
 	end)
-	findButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	frame.find:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-	actionButton = secureButton(ns.name .. "ActionButton", 80)
-	actionButton:SetPoint("LEFT", findButton, "RIGHT", 6, 0)
+	frame.action = secureButton(ns.name .. "ActionButton", 64)
 
-	afterText = ns.CreateLabel(frame, "", "GameFontDisableSmall")
-	afterText:SetPoint("BOTTOMLEFT", 18, 14)
-	afterText:SetPoint("RIGHT", -18, 0)
-	afterText:SetHeight(24)
-	afterText:SetJustifyV("TOP")
+	frame.forward = ns.CreateButton(frame, L.NEXT, 56, 20, function() go(1) end)
+	frame.forward:SetPoint("BOTTOMRIGHT", -24, 14)
+	frame.back = ns.CreateButton(frame, L.PREV, 56, 20, function() go(-1) end)
+	frame.back:SetPoint("RIGHT", frame.forward, "LEFT", -6, 0)
+	createGrip()
 
-	frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+	frame.minimize = ns.CreateButton(frame, "_", 20, 18, function() setFolded(not frame.folded) end, L.FOLD_TIP)
+	frame.minimize:SetPoint("RIGHT", frame.close, "LEFT", -4, 0)
+	ns.SetSign(frame.minimize, "_")
+
+	frame:HookScript("OnHide", function()
+		ns.Waypoints.Clear()
+		waypointKey = nil
+		ns.RefreshAll()
+	end)
+
+	-- distance changes as you move
+	local elapsed = 0
+	frame:SetScript("OnUpdate", function(_, dt)
+		elapsed = elapsed + dt
+		if elapsed >= 0.5 then
+			elapsed = 0
+			if guide and not frame.folded then
+				frame.where:SetText(whereLine(guide.steps[index]))
+			end
+		end
+	end)
+
 	frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 	frame:RegisterEvent("QUEST_TURNED_IN")
 	frame:SetScript("OnEvent", function(_, event)
-		local special = frame:GetName()
-		if event == "PLAYER_REGEN_DISABLED" then
-			for i = #UISpecialFrames, 1, -1 do
-				if UISpecialFrames[i] == special then
-					table.remove(UISpecialFrames, i)
-				end
-			end
-		elseif event == "PLAYER_REGEN_ENABLED" then
-			if not tContains(UISpecialFrames, special) then
-				tinsert(UISpecialFrames, special)
-			end
+		if event == "PLAYER_REGEN_ENABLED" then
 			if pendingShow then
-				local id = pendingShow
+				local id, at = pendingShow[1], pendingShow[2]
 				pendingShow = nil
-				ns.ShowGuide(id)
-			elseif secureWaiting then
-				updateSecure()
+				ns.ShowGuide(id, at)
+			else
+				if secureWaiting then
+					updateSecure()
+				end
+				if sizeWaiting then
+					fitHeight()
+				end
 			end
 		elseif event == "QUEST_TURNED_IN" and frame:IsShown() and guide then
 			C_Timer.After(0.5, show)
@@ -283,34 +458,55 @@ local function build()
 	end)
 end
 
-function ns.ShowGuide(itemId)
-	if not frame then
-		if InCombatLockdown() then
-			pendingShow = itemId
-			ns.Print(L.COMBAT_WAIT)
-			return
-		end
-		build()
-	end
-	guide = ns.Steps.Build(itemId)
-	if not guide then
+-- at: a step to open on, else where you left off
+function ns.ShowGuide(itemId, at)
+	if (not frame or not frame:IsShown()) and inCombat() then
+		pendingShow = { itemId, at }
+		ns.Print(L.COMBAT_WAIT)
 		return
 	end
-	local saved = progress()[itemId]
-	index = (saved and guide.steps[saved]) and saved or firstOpenStep()
-	show()
-	if not frame:IsShown() then
-		if InCombatLockdown() then
-			pendingShow = itemId
-			ns.Print(L.COMBAT_WAIT)
-			return
-		end
-		frame:Show()
+	if not frame then
+		build()
 	end
+	local g = ns.Steps.Build(itemId)
+	if not g then
+		return
+	end
+	guide = g
+	local saved = progress()[itemId]
+	index = (at and g.steps[at] and at) or ((saved and g.steps[saved]) and saved) or firstOpenStep()
+	progress()[itemId] = index
+	if frame.folded then
+		setFolded(false)
+	end
+	frame:Show()
+	show()
 end
 
 function ns.RefreshGuide()
-	if frame and frame:IsShown() and guide then
+	if frame and frame:IsShown() and guide and not frame.folded then
+		guide = ns.Steps.Build(guide.item) or guide
 		show()
+	end
+end
+
+-- the item and step the guide window is on, while it's up
+function ns.GuideState()
+	if frame and frame:IsShown() and guide then
+		return guide.item, index
+	end
+end
+
+function ns.SetGuideWindowScale(scale)
+	ns.GetSettings().guideScale = scale
+	if frame then
+		ns.SetScaleKeepingTopLeft(frame, scale)
+	end
+end
+
+function ns.SetGuideWindowAlpha(alpha)
+	ns.GetSettings().guideAlpha = alpha
+	if frame then
+		frame:SetAlpha(alpha)
 	end
 end

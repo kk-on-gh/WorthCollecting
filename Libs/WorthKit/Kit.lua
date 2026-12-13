@@ -12,6 +12,11 @@ local KIT_DEFAULTS = {
 	waypoints = "auto",
 	chatMessages = true,
 	windowPositions = {},
+	uiScale = 1.0,
+	windowAlpha = 1.0,
+	guideScale = 1.0,
+	guideAlpha = 1.0,
+	listSplit = 0.36,
 }
 
 local function fillDefaults(target, defaults)

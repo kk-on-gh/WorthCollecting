@@ -6,9 +6,12 @@ BINDING_NAME_WORTHCOLLECTING_TOGGLE = "Open or close the window"
 _G["BINDING_NAME_CLICK WorthCollectingFindButton:LeftButton"] = "Find (guide window)"
 _G["BINDING_NAME_CLICK WorthCollectingActionButton:LeftButton"] = "Action (guide window)"
 
+ns.Defaults.settings.listKind = "all"
+ns.Defaults.settings.listHave = "missing"
+
 local function refresh()
-	ns.RefreshList()
-	ns.RefreshGuide()
+	ns.ForgetEntries()
+	ns.RefreshAll()
 end
 
 local queued
@@ -39,6 +42,14 @@ local function debugCounts(line)
 	end
 	line("Collectibles: ", byKind.mount or 0, " mounts, ", byKind.pet or 0, " pets, ", byKind.toy or 0, " toys, ",
 		byKind.fun or 0, " fun items. Have ", have, ", unknown ", unknown)
+	for _, id in ipairs(D.Collectibles()) do
+		local item = D.Item(id)
+		local state = ns.Ownership.State(id)
+		if state.have == nil then
+			line("  unknown ", id, " ", item.n or "?", " (", item.k, item.sp and (", species " .. item.sp) or "",
+				item.teach and (", spell " .. item.teach) or "", state.mount and (", mount " .. state.mount) or "", ")")
+		end
+	end
 	local notes = 0
 	for _ in pairs(ns.Notes or {}) do
 		notes = notes + 1
@@ -73,6 +84,22 @@ ns.kit.tooltip = function(tt)
 	tt:AddLine(L.MINIMAP_COUNTS:format(missing, total), 1, 1, 1)
 	tt:AddLine(" ")
 end
+ns.kit.window = {
+	name = ns.name .. "MainWindow",
+	tabs = {
+		{ id = "collection", label = "Collection", refresh = ns.RefreshCollection, build = function(content)
+			ns.CreateSplit(content, ns.BuildCollectionList, ns.BuildCollectionDetail)
+		end },
+		{ id = "options", label = "Options", build = function(content) ns.BuildOptionsPanel(content) end },
+		{ id = "about", label = "About", build = function(content) ns.BuildAboutPanel(content) end },
+	},
+	footer = function() return ns.CollectionFooter() end,
+	credit = {
+		text = function() return "Data: ForeverDB " .. tostring(D.Version() or "?") end,
+		tooltip = "Item, quest, NPC and map data from ForeverDB, built into " .. L.TITLE .. ". Credits are in About.",
+	},
+	refreshAlways = function() ns.RefreshGuide() end,
+}
 ns.kit.debug = { { "Collection", debugCounts }, { "Guide", debugGuide } }
 ns.kit.onSlash = function(msg)
 	local cmd, rest = (msg or ""):match("^(%S*)%s*(.-)$")

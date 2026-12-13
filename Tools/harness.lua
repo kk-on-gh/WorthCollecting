@@ -62,7 +62,7 @@ check(seek and seek.who.id == 269452 and seek.who.map == 1458, "slime: find the 
 check(seek and seek.who.spots and #seek.who.spots == 12, "slime: 6 canal spots")
 check(seek and not seek.who.pet, "slime: not the companion creature")
 local dance, iDance = find(g.steps, function(s) return s.type == "action" end)
-check(dance and dance.action == "dance" and dance.who.name == "Excitable Slime" and not dance.find, "slime: dance action, no Find on it")
+check(dance and dance.action == "dance" and dance.who.name == "Excitable Slime" and dance.find == "Excitable Slime", "slime: dance action has a Find")
 local q, iQuest = find(g.steps, function(s) return s.type == "quest" end)
 check(q and q.quest == 97583 and q.hidden and q.repeatable, "slime: WRIGGLE. 97583, hidden and repeatable")
 check(iBuy and iFind and iDance and iQuest and iBuy < iFind and iFind < iDance and iDance < iQuest, "slime: buy, find, dance, quest in order")

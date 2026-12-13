@@ -14,14 +14,19 @@ Libs\WorthKit\Widgets.lua
 Libs\WorthKit\Waypoints.lua
 Libs\WorthKit\Minimap.lua
 Libs\WorthKit\Debug.lua
+Libs\WorthKit\Shell.lua
+Libs\WorthKit\Options.lua
 
 Core\Namespace.lua
 Data\Sources.lua
 Data\Notes.lua
 Source\Data.lua
 Core\Text.lua
+Core\Changelog.lua
 Source\Ownership.lua
 Guide\Steps.lua
-UI\List.lua
 Guide\Window.lua
+UI\Collection.lua
+UI\Options.lua
+UI\About.lua
 Core\Main.lua

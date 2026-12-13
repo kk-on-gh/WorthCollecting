@@ -244,6 +244,10 @@ ReloadUI=function() end
 -- Worth Collecting ------------------------------------------------------------------------------------
 local ROOT = (arg[0]:match("^(.*)/Tools/") or ".") .. "/"
 proto.__generic.UnregisterAllEvents = true
+proto.GetShadowOffset = function() return 1, -1 end
+proto.SetFrameStrata = function(self, s) self.__strata = s end
+proto.GetFrameStrata = function(self) return self.__strata or "MEDIUM" end
+C_Ping = {}
 tContains=function(t,v) for _,x in ipairs(t) do if x==v then return true end end return false end
 FACTION = os.getenv("FACTION") or "Horde"
 DONE = {}
@@ -290,58 +294,88 @@ local function text(fs) return fs and fs.__text or "" end
 
 check(WorthCollectingDB and WorthCollectingDB.settings and WorthCollectingDB.settings.minimapIcon, "saved settings filled in")
 check(_G.WorthCollectingMinimapButton ~= nil, "minimap button made")
-SlashCmdList.WORTHCOLLECTING("")
+SlashCmdList.WORTHCOLLECTING("") FLUSH()
 local main = _G.WorthCollectingMainWindow
 check(main and main.__shown, "slash opens the main window")
+check(not ERRORS, "tabs built without errors: "..tostring(ERRORS))
+local tabNames = {}
+for i=1,3 do local t=_G["WorthCollectingFrameTab"..i] tabNames[#tabNames+1]=t and t.__fs and t.__fs.__text or (t and t.__text) or "?" end
+check(table.concat(tabNames,",")=="Collection,Options,About", "tabs: "..table.concat(tabNames,","))
 local missing = shownRows()
 check(missing > 200, "missing list has most collectibles: "..missing)
 local horse
 for _,o in ipairs(order) do if o.entry and o.entry.id==2411 and o.__shown then horse=o end end
 check(horse == nil, "owned Black Stallion hidden under Missing")
-ns.RefreshList()
+check(text(main.footer):find("^Have %d+ of %d+%. Showing %d+%.$"), "footer counts: "..text(main.footer))
 -- search
 local search
 for _,o in ipairs(order) do if o.placeholder and o.clear then search=o end end
-search:SetText("slime") search.__scripts.OnTextChanged(search)
-check(shownRows()==1, "search slime finds 1, got "..shownRows())
-search:SetText("undercity") search.__scripts.OnTextChanged(search)
-check(shownRows()>=1, "search matches zones")
-search:SetText("zzzz") search.__scripts.OnTextChanged(search)
-check(shownRows()==0, "nonsense search finds nothing")
-search:SetText("") search.__scripts.OnTextChanged(search)
+local function find(t) search:SetText(t) search.__scripts.OnTextChanged(search) FLUSH() return shownRows() end
+check(find("slime")==1, "search slime finds 1, got "..shownRows())
+check(find("undercity")>=1, "search matches zones")
+check(find("black stallion")==1, "search finds owned items too")
+check(find("zzzz")==0, "nonsense search finds nothing")
+local empty
+for _,o in ipairs(order) do if o.text and o.text.__text and o.text.__text:find("^Nothing matches") then empty=o end end
+check(empty and empty.__shown, "empty state shown")
+empty.__scripts.OnClick(empty) FLUSH()
+check(search:GetText()=="" and WorthCollectingDB.settings.listHave=="all" and shownRows()>missing, "empty state clears filters")
+WorthCollectingDB.settings.listHave="missing" ns.RefreshAll() FLUSH()
+
+-- detail pane
+ns.SelectItem(275682) FLUSH()
+local guideMe, stepRows = nil, {}
+for _,o in ipairs(order) do
+	if o.__fs and o.__fs.__text=="Guide Me" then guideMe=o end
+	if o.stepIndex and o.__shown then stepRows[#stepRows+1]=o end
+end
+check(#stepRows>=4, "detail lists the slime's steps: "..#stepRows)
+local headerTexts = {}
+for _,o in ipairs(order) do if o.__text and o.__shown ~= false then headerTexts[o.__text]=true end end
+local verdict = FACTION=="Horde" and "You don't have this yet" or "Horde only: this character can't get it"
+check(headerTexts["Excitable Slime"] and headerTexts[verdict], "detail header names it and says: "..verdict)
 
 -- guide
-ns.ShowGuide(275682)
+guideMe.__scripts.OnClick(guideMe) FLUSH()
 local gw = _G.WorthCollectingGuideWindow
-local find, act = _G.WorthCollectingFindButton, _G.WorthCollectingActionButton
-check(gw and gw.__shown, "guide window opens")
-check(find:GetAttribute("macrotext1") and find:GetAttribute("macrotext1"):find("/targetexact Boyle",1,true), "step 1 Find targets Boyle")
+local findB, act = _G.WorthCollectingFindButton, _G.WorthCollectingActionButton
+check(gw and gw.__shown, "Guide Me opens the guide window")
+local m1 = findB:GetAttribute("macrotext1") or ""
+check(m1:find("/targetexact Boyle",1,true), "step 1 Find targets Boyle")
+check(m1:find("/ping [@target,harm] attack; [@target,exists] assist",1,true), "ping: attack on enemies, assist otherwise")
 check(not act.__shown, "no action on step 1")
+check(WAYPOINT and WAYPOINT.uiMapID==1458, "step 1 sets a waypoint in Undercity")
+local inSpecial = 0 for _,n in ipairs(UISpecialFrames) do if n=="WorthCollectingGuideWindow" then inSpecial=inSpecial+1 end end
+check(inSpecial==0, "Escape doesn't close the guide window")
+check(gw.__strata=="MEDIUM", "guide window under dialogs")
 local nextB
 for _,o in ipairs(order) do if o.__parent==gw and o.__fs and o.__fs.__text=="Next" then nextB=o end end
-nextB.__scripts.OnClick(nextB) nextB.__scripts.OnClick(nextB)
+nextB.__scripts.OnClick(nextB) nextB.__scripts.OnClick(nextB) FLUSH()
 check(act.__shown and act:GetAttribute("macrotext1")=="/targetexact Excitable Slime\n/dance", "step 3 action dances at the slime")
-check(not find.__shown, "no Find on the dance step")
+check(findB.__shown and (findB:GetAttribute("macrotext1") or ""):find("Excitable Slime",1,true), "Find on the dance step")
+local status
+for _,o in ipairs(order) do if o.__text=="Guide is on step 3 of "..#stepRows then status=o end end
+check(status, "detail says which step the guide is on")
 -- combat: secure changes wait
 InCombatLockdown=function() return true end
 nextB.__scripts.OnClick(nextB)
 check(act:GetAttribute("macrotext1")=="/targetexact Excitable Slime\n/dance", "combat: action kept")
 InCombatLockdown=function() return false end
 ev("PLAYER_REGEN_ENABLED")
-check(find:GetAttribute("macrotext1") and find:GetAttribute("macrotext1"):find("Excitable Slime",1,true) and not act.__shown, "after combat: step 4 applied")
+check(not act.__shown, "after combat: step 4 applied")
 local savedStep = WorthCollectingDB.characters["Player-1-0001"].steps[275682]
 check(savedStep==4, "progress saved per character GUID: "..tostring(savedStep))
--- Go
-local go
-for _,o in ipairs(order) do if o.__parent==gw and o.__fs and o.__fs.__text=="Go" then go=o end end
-go.__scripts.OnClick(go)
-check(WAYPOINT and WAYPOINT.uiMapID==1458, "Go sets a waypoint in Undercity")
--- fun item owned
+-- a step row opens the guide there
+stepRows[2].__scripts.OnClick(stepRows[2]) FLUSH()
+check(WorthCollectingDB.characters["Player-1-0001"].steps[275682]==2, "clicking a step opens the guide on it")
+-- ownership
 check(ns.Ownership.State(280612).have==true, "torch in bags counts as owned")
 check(ns.Ownership.State(2411).have==true and ns.Ownership.State(2411).usable==true, "mount owned and rideable")
 check(ns.Ownership.State(275682).have==false, "slime pet missing")
--- combat open waits
+-- closing clears our waypoint
 gw:Hide()
+check(WAYPOINT==nil, "closing the guide clears its waypoint")
+-- combat open waits
 InCombatLockdown=function() return true end
 ns.ShowGuide(280612)
 check(not gw.__shown, "combat: guide doesn't open")
@@ -351,14 +385,17 @@ check(gw.__shown, "opens after combat")
 -- finished quests move the start on
 DONE[97583]=true WorthCollectingDB.characters["Player-1-0001"].steps[275682]=nil
 ns.ShowGuide(275682)
-check(find:GetAttribute("macrotext1"):find("Excitable Slime",1,true), "slime done: opens on the last step")
+check(WorthCollectingDB.characters["Player-1-0001"].steps[275682]==#stepRows, "slime done: opens on the last step")
 DONE[97583]=nil
+-- other tabs
+ns.SelectMainTab("options") FLUSH()
+local opt = {}
+for _,o in ipairs(order) do if o.__text then opt[o.__text]=true end end
+check(opt["General"] and opt["Guide"] and opt["Danger Zone"] and opt["Waypoints through"], "Options has General, Guide, Danger Zone")
+check(opt["Patch Notes"] and opt["Credits"], "About has credits and patch notes")
 -- debug report
 local report = ns.Debug.Report()
 check(report:find("== Collection ==",1,true) and report:find("Find macro: /cleartarget",1,true), "debug report has sections")
 if os.getenv("V") then print(report) end
--- Esc list
-local inSpecial = 0 for _,n in ipairs(UISpecialFrames) do if n=="WorthCollectingGuideWindow" then inSpecial=inSpecial+1 end end
-check(inSpecial==1, "guide window in UISpecialFrames once out of combat: "..inSpecial)
 print(("%d UI checks, %d failed%s"):format(checks, failures, ERRORS and (", "..ERRORS.." errors") or ""))
 os.exit(failures==0 and 0 or 1)
