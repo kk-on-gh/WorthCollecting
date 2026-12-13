@@ -511,7 +511,7 @@ check(ns.Verdict(13582) == "Promotion", "Zergling Leash says Promotion")
 check(ns.Verdict(280614) == "Shop", "Pachimari says Shop")
 ns.SelectItem(280614) FLUSH()
 local howRow
-for _,o in ipairs(order) do if o.stepIndex == nil and o.__shown and o.name and o.name.__text and o.name.__text:find("^Sold in the Shop") then howRow = o end end
+for _,o in ipairs(order) do if o.stepIndex == nil and o.__shown and o.name and o.name.__text and o.name.__text:find("^Comes with the Skyborne Epic Pack") then howRow = o end end
 check(howRow, "a Shop note's how text shows where the steps would be")
 -- the Sources filter
 WorthCollectingDB.settings.listHave, WorthCollectingDB.settings.listKind = "all", "all"

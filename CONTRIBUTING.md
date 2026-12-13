@@ -23,7 +23,7 @@ Worth Collecting builds each guide from ForeverDB's data. `Data/Notes.lua` adds 
 | `after = "text"` | What to do once you have it, shown under the last step. |
 | `kind = "keep"`, `"stock"` or `"key"` | Fun items only: keep one, used up, or opens something else. |
 | `source = "promo"` | It only came from a promotion (a Collector's Edition, BlizzCon, a code). It then says "Promotion" instead of "Missing", and stays out of the Missing list and counts until you have it. The data's own ways are kept out of the guide, unless the note has `steps`. |
-| `source = "shop"` | The same, for something sold in the Shop: it says "Shop". |
+| `source = "shop"` | The same, for something that comes with a Shop purchase (a pack or edition): it says "Shop". |
 | `how = "text"` | For a promotion or the Shop: how it was or is had, shown where the steps would be. |
 | `verified = { who = "name", when = "2026-12-13" }` | For `source = "promo"` or `"shop"`: you checked it can't be had in game. Without it, it shows "Not yet confirmed". |
 | `sources = { "url", ... }` | Where you found it out, for whoever checks it next. |
