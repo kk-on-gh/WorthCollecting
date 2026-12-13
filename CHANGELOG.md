@@ -8,5 +8,6 @@
 - Search, and filters by kind and by have or missing.
 - Pick one to see how to get it, step by step, with where each step is.
 - Guide Me walks you through it in a small window: a waypoint to each step, Find to target, mark and ping who you need, and a button for an emote a step asks for.
+- In Options, Guide: pick which marker Find puts on, or none, and whether it pings.
 - Hand-written tips on top of the data for the Excitable Slime, Night Watchman's Torch and Cozy Sleeping Bag, marked "Not yet confirmed" until checked in game.
 - No other addon needed: the item data comes from ForeverDB, built in.

@@ -4,7 +4,6 @@ local _, ns = ...
 local Skin, L, D = ns.Skin, ns.L, ns.Data
 
 local MIN_W, MAX_W = 300, 600
-local MARKER = 1
 local SEP = "  \194\183  "
 local ICONS = {
 	quest = "Interface\\GossipFrame\\AvailableQuestIcon",
@@ -80,16 +79,50 @@ local function formatDistance(yards)
 	return math.floor(yards + 0.5) .. " yd"
 end
 
-local function canPing()
-	return _G.SLASH_PING1 ~= nil or C_Ping ~= nil
+-- the client's own word for a slash command; some languages have no "/tm"
+local function command(prefix, fallback)
+	local best
+	for i = 1, 4 do
+		local w = _G[prefix .. i]
+		if type(w) == "string" and w:find("^/[^%s%c]+$") then
+			if w == fallback then
+				return w
+			end
+			if not best or #w > #best then
+				best = w
+			end
+		end
+	end
+	return best
 end
 
+local function pingCommand()
+	return command("SLASH_PING", "/ping") or (C_Ping and "/ping" or nil)
+end
+
+local function canPing()
+	return pingCommand() ~= nil
+end
+
+-- "!n" never takes the mark off on a second press; ping 5 is the plain ping the ping key sends
 local function findMacro(name)
-	local lines = { "/cleartarget", "/targetexact " .. name, "/tm [@target,exists] " .. MARKER }
-	if canPing() then
-		lines[#lines + 1] = "/ping [@target,harm] attack; [@target,exists] assist"
+	local settings = ns.GetSettings()
+	local lines = { "/cleartarget", "/targetexact " .. name }
+	if (settings.findMarker or 0) > 0 then
+		lines[#lines + 1] = (command("SLASH_TARGET_MARKER", "/tm") or "/tm") .. " [@target,exists] !" .. settings.findMarker
+	end
+	if settings.findPing and canPing() then
+		lines[#lines + 1] = pingCommand() .. " [@target,exists] 5"
 	end
 	return table.concat(lines, "\n")
+end
+
+local function findTip(name)
+	local settings = ns.GetSettings()
+	local marker = (settings.findMarker or 0) > 0
+	local ping = settings.findPing and canPing()
+	local key = marker and ping and "FIND_TIP_BOTH" or marker and "FIND_TIP_MARK" or ping and "FIND_TIP_PING" or "FIND_TIP"
+	return L[key]:format(name)
 end
 
 local function actionMacro(step)
@@ -400,7 +433,7 @@ local function build()
 	frame.find:SetScript("OnEnter", function(self)
 		if self.target then
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(L.FIND_TIP:format(self.target), 1, 1, 1, 1, true)
+			GameTooltip:SetText(findTip(self.target), 1, 1, 1, 1, true)
 			GameTooltip:Show()
 		end
 	end)

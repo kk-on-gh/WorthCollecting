@@ -8,6 +8,8 @@ _G["BINDING_NAME_CLICK WorthCollectingActionButton:LeftButton"] = "Action (guide
 
 ns.Defaults.settings.listKind = "all"
 ns.Defaults.settings.listHave = "missing"
+ns.Defaults.settings.findMarker = 1
+ns.Defaults.settings.findPing = true
 
 local function refresh()
 	ns.ForgetEntries()

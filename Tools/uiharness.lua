@@ -342,7 +342,11 @@ local findB, act = _G.WorthCollectingFindButton, _G.WorthCollectingActionButton
 check(gw and gw.__shown, "Guide Me opens the guide window")
 local m1 = findB:GetAttribute("macrotext1") or ""
 check(m1:find("/targetexact Boyle",1,true), "step 1 Find targets Boyle")
-check(m1:find("/ping [@target,harm] attack; [@target,exists] assist",1,true), "ping: attack on enemies, assist otherwise")
+check(m1:find("/tm [@target,exists] !1\n/ping [@target,exists] 5",1,true), "Find marks with a star and sends the plain ping: "..m1)
+WorthCollectingDB.settings.findMarker, WorthCollectingDB.settings.findPing = 0, false ns.RefreshGuide()
+local m0 = findB:GetAttribute("macrotext1") or ""
+check(m0 == "/cleartarget\n/targetexact Boyle", "marker and ping can be turned off: "..m0)
+WorthCollectingDB.settings.findMarker, WorthCollectingDB.settings.findPing = 1, true ns.RefreshGuide()
 check(not act.__shown, "no action on step 1")
 check(WAYPOINT and WAYPOINT.uiMapID==1458, "step 1 sets a waypoint in Undercity")
 local inSpecial = 0 for _,n in ipairs(UISpecialFrames) do if n=="WorthCollectingGuideWindow" then inSpecial=inSpecial+1 end end
@@ -391,7 +395,7 @@ DONE[97583]=nil
 ns.SelectMainTab("options") FLUSH()
 local opt = {}
 for _,o in ipairs(order) do if o.__text then opt[o.__text]=true end end
-check(opt["General"] and opt["Guide"] and opt["Danger Zone"] and opt["Waypoints through"], "Options has General, Guide, Danger Zone")
+check(opt["General"] and opt["Guide"] and opt["Danger Zone"] and opt["Waypoints through"] and opt["Find marks it with"] and opt["Find pings it"], "Options has General, Guide (with Find settings), Danger Zone")
 check(opt["Patch Notes"] and opt["Credits"], "About has credits and patch notes")
 -- debug report
 local report = ns.Debug.Report()
