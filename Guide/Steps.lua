@@ -386,8 +386,10 @@ function G.Build(itemId, faction)
 	local guide = { item = itemId, name = item.n, kind = note and note.kind or item.k, note = note }
 	local ways = waysFor(itemId, faction)
 	guide.ways = ways
-	local way = bestWay(ways)
-	if not way and ways[1] then
+	-- a promotion's data ways (CE "Welcome!" quests) stay listed but aren't the guide
+	local promo = note and note.source == "promo" and not note.steps
+	local way = not promo and bestWay(ways) or nil
+	if not way and ways[1] and not promo then
 		way = ways[1]
 		guide.onlyFor = way.fac
 	end

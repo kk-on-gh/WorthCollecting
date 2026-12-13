@@ -31,6 +31,17 @@ ns.Notes = {
 		},
 	},
 
+	-- Collector's Edition (2004): the "Welcome!" quests were only offered to CE accounts,
+	-- and the Panda Collar's caretakers have no spots
+	[13582] = { source = "promo" }, -- Zergling Leash
+	[13583] = { source = "promo" }, -- Panda Collar
+	[13584] = { source = "promo" }, -- Diablo Stone
+	-- newer copies of the CE pets, and Pachimari: no source in the data
+	[281166] = { source = "promo" }, -- Panda Collar
+	[281167] = { source = "promo" }, -- Zergling Leash
+	[281168] = { source = "promo" }, -- Diablo Stone
+	[280614] = { source = "promo" }, -- Pachimari
+
 	[211527] = { -- Cozy Sleeping Bag
 		kind = "keep",
 		steps = {

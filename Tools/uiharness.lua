@@ -490,20 +490,24 @@ WorthCollectingDB.settings.listHave, WorthCollectingDB.settings.listKind = "miss
 ns.SelectItem(nil) ns.RefreshAll() FLUSH()
 local before = shownRows()
 local footBefore = text(main.footer)
-ns.Notes[281166] = { source = "promo" }
+ns.Notes[288185] = { source = "promo" }
 ns.ForgetEntries() ns.RefreshAll() FLUSH()
 check(shownRows() == before - 1, "a promotion leaves the Missing list: "..before.." -> "..shownRows())
 local hb, tb = footBefore:match("Have (%d+) of (%d+)")
 local ha, ta = text(main.footer):match("Have (%d+) of (%d+)")
 check(tonumber(ta) == tonumber(tb) - 1 and ha == hb, "and the total: "..footBefore.." -> "..text(main.footer))
-local short, long = ns.Verdict(281166)
+local short, long = ns.Verdict(288185)
 check(short == "Promotion" and long:find("Not yet confirmed",1,true), "it says Promotion, not yet confirmed: "..tostring(long))
-ns.Notes[281166].verified = { who = "test", when = "2026-12-13" }
-check(not select(2, ns.Verdict(281166)):find("Not yet confirmed",1,true), "verified, it's confirmed")
+ns.Notes[288185].verified = { who = "test", when = "2026-12-13" }
+check(not select(2, ns.Verdict(288185)):find("Not yet confirmed",1,true), "verified, it's confirmed")
 local m1, t1 = ns.MissingCounts()
-ns.Notes[281166] = nil ns.ForgetEntries() ns.RefreshAll() FLUSH()
+ns.Notes[288185] = nil ns.ForgetEntries() ns.RefreshAll() FLUSH()
 local m2, t2 = ns.MissingCounts()
 check(m1 == m2 - 1 and t1 == t2 - 1, "minimap counts leave it out too")
+-- a promotion with quest data: no guide, its quests still listed under other ways
+local zl = ns.Steps.Build(13582)
+check(zl.way == nil and #zl.steps == 0 and #zl.ways > 0, "Zergling Leash: promotion, no steps, the Welcome! quests kept as other ways")
+check(ns.Verdict(13582) == "Promotion", "Zergling Leash says Promotion")
 -- the Sources filter
 WorthCollectingDB.settings.listHave, WorthCollectingDB.settings.listKind = "all", "all"
 ns.RefreshAll() FLUSH()

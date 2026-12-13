@@ -485,7 +485,7 @@ local function refreshHeader(guide, item)
 	if guide.note and guide.note.kind and L.FUN_KINDS[guide.note.kind] then
 		meta[#meta + 1] = L.FUN_KINDS[guide.note.kind]
 	end
-	meta[#meta + 1] = way and (L.WAYS[way.kind] or way.kind) or L.NO_SOURCE
+	meta[#meta + 1] = way and (L.WAYS[way.kind] or way.kind) or (ns.IsPromo(guide.item) and L.PROMO) or L.NO_SOURCE
 	header.meta:SetText(table.concat(meta, "  \124\124  "))
 
 	local _, long, color, state = ns.Verdict(guide.item, guide.onlyFor)
