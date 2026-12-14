@@ -406,6 +406,10 @@ local function stepRow(index)
 	row.dot:SetTexture(CIRCLE)
 	row.dot:SetPoint("TOPLEFT", 8, -8)
 
+	row.num = Skin.Text(row, "ARTWORK", "GameFontNormal")
+	row.num:SetPoint("TOPRIGHT", row, "TOPLEFT", 22, -6)
+	row.num:SetJustifyH("RIGHT")
+
 	row.name = Skin.Text(row, "ARTWORK", "GameFontHighlight")
 	row.name:SetPoint("TOPLEFT", 26, -6)
 	row.name:SetPoint("RIGHT", row, "RIGHT", -58, 0)
@@ -441,11 +445,16 @@ local function stepRow(index)
 	return row
 end
 
-local function drawRow(row, y, name, text, tip, color, target, faded)
+-- steps are numbered; other rows (after, other ways) get a dot
+local function drawRow(row, y, name, text, tip, color, target, faded, number)
 	row:ClearAllPoints()
 	row:SetPoint("TOPLEFT", 0, y)
 	row:SetPoint("RIGHT", detailChild, "RIGHT", 0, 0)
 	row.dot:SetVertexColor(color[1], color[2], color[3])
+	row.dot:SetShown(number == nil)
+	row.num:SetText(number and (number .. ".") or "")
+	row.num:SetTextColor(color[1], color[2], color[3])
+	row.num:SetShown(number ~= nil)
 	row.name:SetText(name)
 	row.name:SetAlpha(faded and 0.55 or 1)
 	row.text:SetText(text or "")
@@ -595,7 +604,7 @@ function ns.RefreshCollection()
 		if done then
 			main = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t " .. main
 		end
-		local row = addRow(main, text, tip, color, not done and step.who or nil, done)
+		local row = addRow(main, text, tip, color, not done and step.who or nil, done, i)
 		row.stepIndex = i
 	end
 	if guide.after then

@@ -482,6 +482,11 @@ check(desc and desc.__parent.guide ~= nil, "the description sits in the header")
 check(desc and desc.__text:find("Enlarges the entire world",1,true) and desc.__text:find("Gnomish Technology",1,true), "World Enlarger shows its Use: line and flavor: "..tostring(desc and desc.__text))
 ns.SelectItem(13335) FLUSH()
 check(not (desc and desc.__shown), "a mount with no text shows none")
+-- steps are numbered, not bulleted
+ns.SelectItem(275682) FLUSH()
+local nums = {}
+for _,o in ipairs(order) do if o.stepIndex and o.__shown and o.num then nums[#nums+1] = (o.num.__shown and o.num.__text or "") .. (o.dot.__shown and "dot" or "") end end
+check(nums[1] == "1." and nums[2] == "2." and #nums >= 3, "the slime's steps read 1., 2., ...: "..table.concat(nums, " "))
 -- done checks for made steps
 local sqg = ns.Steps.Build(4401)
 check(ns.Progress.Checks(sqg.steps[#sqg.steps]).item==4401 and ns.Progress.Checks(sqg.steps[#sqg.steps-1]).known==3928, "craft step: done with the item, recipe step: done once learned")
