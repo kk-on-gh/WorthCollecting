@@ -3,6 +3,14 @@ local _, ns = ...
 -- mirrors CHANGELOG.md, newest first. the game can't read that file
 ns.CHANGELOG = {
 	{
+		version = "0.1-alpha2", date = "", shipped = false,
+		sections = {
+			{ heading = "Changed", items = {
+				"Worth Collecting has its own icon: a loot bag, on the minimap button, in the addon list and on the About page.",
+			}},
+		},
+	},
+	{
 		version = "0.1-alpha", date = "2026-12-14", shipped = true,
 		sections = {
 			{ heading = "Added", items = {

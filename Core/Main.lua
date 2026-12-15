@@ -76,7 +76,7 @@ end
 
 ns.kit.title = L.TITLE
 ns.kit.savedVariable = "WorthCollectingDB"
-ns.kit.icon = "Interface\\Icons\\INV_Box_PetCarrier_01"
+ns.kit.icon = "Interface\\AddOns\\WorthCollecting\\Media\\MinimapIcon.png"
 ns.kit.slash = { "/wcollect", "/wcol" }
 ns.kit.onClick = function() ns.ToggleMainWindow() end
 ns.kit.menu = function(root)

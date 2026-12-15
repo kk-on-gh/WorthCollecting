@@ -5,7 +5,7 @@
 ## Version: 0.1-alpha
 ## Group: WorthCollecting
 ## SavedVariables: WorthCollectingDB
-## IconTexture: Interface\Icons\INV_Box_PetCarrier_01
+## IconTexture: Interface\AddOns\WorthCollecting\Media\MinimapIcon.png
 ## X-License: GPL-3.0
 
 Libs\WorthKit\Kit.lua

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1-alpha2]
+
+### Changed
+
+- Worth Collecting has its own icon: a loot bag, on the minimap button, in the addon list and on the About page.
+
 ## [0.1-alpha] - 2026-12-14
 
 ### Added
