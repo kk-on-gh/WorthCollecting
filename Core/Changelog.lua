@@ -3,7 +3,7 @@ local _, ns = ...
 -- mirrors CHANGELOG.md, newest first. the game can't read that file
 ns.CHANGELOG = {
 	{
-		version = "0.1", date = "", shipped = false,
+		version = "0.1-alpha", date = "2026-12-14", shipped = true,
 		sections = {
 			{ heading = "Added", items = {
 				"Mounts, pets, toys and fun items, with what you have and what you're missing.",

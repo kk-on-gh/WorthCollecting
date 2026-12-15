@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1 (not released)
+## [0.1-alpha] - 2026-12-14
 
 ### Added
 

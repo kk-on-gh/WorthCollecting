@@ -201,8 +201,8 @@ events:SetScript("OnEvent", function(_, event, ...)
 end)
 
 -- what the guide window is on; nil when it closes. changed() runs when a step may have finished
-function P.Watch(g, index, changed)
-	onChange = changed
+function P.Watch(g, index, onStep)
+	onChange = onStep
 	events:UnregisterAllEvents()
 	watching = g and g.steps[index] and { guide = g, index = index } or nil
 	if not watching then

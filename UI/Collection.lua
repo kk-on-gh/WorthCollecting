@@ -511,9 +511,9 @@ local function refreshHeader(guide, item)
 	header.verdict:SetTextColor(color[1], color[2], color[3])
 	header.dot:SetVertexColor(color[1], color[2], color[3])
 
-	local counts = {}
+	local lines = {}
 	if state.limit and state.count then
-		counts[#counts + 1] = L.PET_COUNT:format(state.count, state.limit)
+		lines[#lines + 1] = L.PET_COUNT:format(state.count, state.limit)
 	end
 	if state.where and next(state.where) then
 		local held = {}
@@ -521,9 +521,9 @@ local function refreshHeader(guide, item)
 			held[#held + 1] = who .. (n > 1 and (" (" .. n .. ")") or "")
 		end
 		table.sort(held)
-		counts[#counts + 1] = L.HELD_BY:format(table.concat(held, ", "))
+		lines[#lines + 1] = L.HELD_BY:format(table.concat(held, ", "))
 	end
-	header.counts:SetText(table.concat(counts, "   "))
+	header.counts:SetText(table.concat(lines, "   "))
 
 	local guiding, step = ns.GuideState()
 	header.status:SetText(guiding == guide.item and L.GUIDING:format(step, #guide.steps) or "")
@@ -533,7 +533,7 @@ local function refreshHeader(guide, item)
 	local about = ns.DescribeItem(item)
 	local top = 82
 	header.desc:ClearAllPoints()
-	if #counts > 0 then
+	if #lines > 0 then
 		header.desc:SetPoint("TOPLEFT", header.counts, "BOTTOMLEFT", 0, -6)
 		top = top + header.counts:GetStringHeight() + 6
 	else

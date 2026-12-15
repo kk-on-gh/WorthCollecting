@@ -2,7 +2,7 @@
 ## Title: Worth Collecting
 ## Notes: Mounts, pets, toys and fun items you're missing, with a step-by-step guide to each.
 ## Author: Malice
-## Version: 0.1-dev
+## Version: 0.1-alpha
 ## Group: WorthCollecting
 ## SavedVariables: WorthCollectingDB
 ## IconTexture: Interface\Icons\INV_Box_PetCarrier_01
