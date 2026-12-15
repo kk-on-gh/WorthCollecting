@@ -1,6 +1,68 @@
-# Writing notes
+# Contributing
 
-Worth Collecting builds each guide from ForeverDB's data. `Data/Notes.lua` adds what the data can't say: steps it misses, tips, and how to tell a step is done. Notes are keyed by the collectible's item ID.
+Thanks for helping! Most of Worth Collecting's guides come straight from ForeverDB's data. What the data can't know, people add by hand: steps it misses, tips, how to tell a step is done, and how to get things it has no source for. That all lives in one file, `Data/Notes.lua`, and it's all done on the GitHub website. Nothing to install.
+
+## Your first change, step by step
+
+You need a GitHub account, and to be added to the project (ask Malice).
+
+### 1. Pick something
+
+[RESEARCH.md](RESEARCH.md) lists every collectible nobody knows how to get yet. Or pick one you know a trick for that the guide doesn't mention.
+
+Play it through in game first if you can, and jot down what you did, where, and anything that tripped you up.
+
+### 2. Write the note
+
+1. Open [Data/Notes.lua](Data/Notes.lua) and click the pencil icon at the top right of the file ("Edit this file").
+2. Copy an existing note that looks like yours, paste it above the last `}` at the bottom, and change it. The parts are explained further down this page.
+3. Click **Commit changes...** at the top right.
+4. Write a short title, like "Note for the Jubling".
+5. Pick **Create a new branch for this commit and start a pull request**, then click **Propose changes**.
+6. On the next page, tick what's true in the checklist and click **Create pull request**.
+
+A pull request is a suggested change. Nothing reaches the addon until Malice has looked at it and merged it.
+
+### 3. Wait for the checks
+
+At the bottom of the pull request, the checks run for a minute or two:
+
+- **A green tick:** all good.
+- **A red X:** click **Details**. A line starting with `FAIL:` says what's wrong and where, for example "note 19450: unknown field tipp" (a typo) or "Data/Notes.lua:30: '}' expected" (a missing comma or bracket near line 30).
+
+To fix it, open the **Files changed** tab, click the `...` at the top right of the file, then **Edit file**. When you commit, keep **Commit directly to** your branch. The checks run again by themselves.
+
+### 4. Review
+
+Malice may leave comments, or suggest a change you can accept with **Commit suggestion**. Once it's merged, it ships in the next release. You can delete the branch when GitHub offers to.
+
+## Finding the numbers
+
+Notes use ID numbers, not names:
+
+- **The collectible:** RESEARCH.md lists them. Otherwise, it's the number in the item's Wowhead link (`wowhead.com/forever/item=13335` is 13335).
+- **Quests and maps:** the same, from the quest's link (`quest=7946`). Map numbers are in the notes that already use them, or ask.
+
+If the collectible isn't in Worth Collecting's list at all, the checks say so. Mention it in the pull request and it gets added.
+
+## Where facts come from
+
+- **Your own play** is the best source.
+- **Warcraft Wiki:** use the facts, write it in your own words, and put the page's link in `sources`.
+- **Wowhead:** read it and note a fact in your own words. Never copy text or comments.
+- **Other sites, Reddit, AI tools:** good leads, not proof. AI tools make up sources and details. Check them in game or on the wiki first.
+
+## Marking it confirmed
+
+Once you've done a step in game and it works as written, add `verified = { who = "YourName", when = "2026-12-15" }` to that step, with your name and the date. Without it, the guide shows the tip as "Not yet confirmed", which is fine: send it anyway.
+
+## License
+
+Worth Collecting is GPL-3.0. Anything you send is shared under the same license.
+
+# The note format
+
+Each note is keyed by the collectible's item ID. Here's the Excitable Slime's:
 
 ```lua
 [275682] = { -- Excitable Slime
@@ -14,6 +76,8 @@ Worth Collecting builds each guide from ForeverDB's data. `Data/Notes.lua` adds 
 	sources = { "https://warcraft.wiki.gg/wiki/Excitable_Slime" },
 },
 ```
+
+Text goes in "quotes", and every line inside `{ }` ends with a comma.
 
 ## The whole note
 
@@ -79,4 +143,4 @@ To get an NPC's exact words, open the guide, play the step, then open the debug 
 
 ## Writing a tip
 
-Plain words, one or two short sentences, saying what to do. No em-dashes. Say where something is, or what to watch for, not the story of how you found out.
+Plain words, one or two short sentences, saying what to do. Say where something is, or what to watch for, not the story of how you found out.

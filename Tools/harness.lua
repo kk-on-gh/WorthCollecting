@@ -10,7 +10,12 @@ end
 
 local ns = {}
 for _, f in ipairs(FILES) do
-	local chunk = assert(loadfile(ROOT .. f))
+	local chunk, err = loadfile(ROOT .. f)
+	if not chunk then
+		print("FAIL: " .. f .. " can't be read. Look near the line number for a missing comma, quote or bracket:")
+		print("  " .. tostring(err):gsub("^.-([%w_]+/[%w_]+%.lua:)", "%1"))
+		os.exit(1)
+	end
 	chunk("WorthCollecting", ns)
 end
 
@@ -154,6 +159,7 @@ for itemId, note in pairs(ns.Notes) do
 	for k in pairs(note) do
 		check(NOTE_FIELDS[k], ("note %d: unknown field %s"):format(itemId, tostring(k)))
 	end
+	check(ns.Sources.items[itemId] and ns.Sources.items[itemId].k, ("note %d: not a collectible Worth Collecting knows yet. Say so in the pull request and it gets added"):format(itemId))
 	check(note.source == nil or note.source == "promo" or note.source == "shop", ("note %d: source is \"promo\", \"shop\" or nothing"):format(itemId))
 	for i, c in ipairs(note.steps or {}) do
 		for k in pairs(c) do

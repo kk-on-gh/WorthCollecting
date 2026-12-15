@@ -1,0 +1,20 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Notes and guides
+        run: lua5.1 Tools/harness.lua
+      - name: Windows (Horde)
+        run: lua5.1 Tools/uiharness.lua
+      - name: Windows (Alliance)
+        run: FACTION=Alliance lua5.1 Tools/uiharness.lua
