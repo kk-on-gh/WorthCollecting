@@ -65,6 +65,34 @@ local function debugCounts(line)
 	line("Characters seen: ", chars)
 end
 
+-- map = <id>, at = { x, y }, for pasting into Data/Notes.lua
+function ns.HereLine()
+	local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+	local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+	if not (pos and pos.x and pos.y) or (pos.x == 0 and pos.y == 0) then
+		return nil
+	end
+	return string.format("map = %d, at = { %.1f, %.1f },", map, pos.x * 100, pos.y * 100)
+end
+
+StaticPopupDialogs[ns.name .. "_HERE"] = {
+	text = L.HERE,
+	button1 = OKAY,
+	hasEditBox = true,
+	editBoxWidth = 260,
+	OnShow = function(self, data)
+		local box = self.editBox or self.EditBox
+		box:SetText(data or "")
+		box:HighlightText()
+		box:SetFocus()
+	end,
+	EditBoxOnEnterPressed = function(self) self:GetParent():Hide() end,
+	EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+}
+
 local function debugGuide(line)
 	local find = _G[ns.name .. "FindButton"]
 	local action = _G[ns.name .. "ActionButton"]
@@ -72,6 +100,7 @@ local function debugGuide(line)
 	line("Action macro: ", action and (tostring(action:GetAttribute("macrotext1")):gsub("\n", " / ")) or "not built")
 	local spot, backend = ns.Waypoints.Current()
 	line("Waypoint: ", spot and string.format("map %s %.3f,%.3f via %s", spot.mapID, spot.x, spot.y, tostring(backend)) or "none")
+	line("Here: ", ns.HereLine() or "no coordinates")
 end
 
 ns.kit.title = L.TITLE
@@ -109,6 +138,13 @@ ns.kit.onSlash = function(msg)
 	cmd = (cmd or ""):lower()
 	if cmd == "debug" then
 		ns.ShowDebug()
+	elseif cmd == "here" then
+		local here = ns.HereLine()
+		if here then
+			StaticPopup_Show(ns.name .. "_HERE", nil, nil, here)
+		else
+			ns.Print(L.HERE_NONE)
+		end
 	elseif cmd == "guide" and tonumber(rest) then
 		ns.ShowGuide(tonumber(rest))
 	else

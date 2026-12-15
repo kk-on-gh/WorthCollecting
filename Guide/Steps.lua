@@ -323,6 +323,8 @@ local function curatedStep(c, data, faction)
 		step = { type = "action", action = c.action, who = id and target("npc", id, c.map) or { kind = "npc", name = c.target } }
 	elseif c.use then
 		step = { type = "use", item = c.use }
+	elseif c.go then
+		step = { type = "go", who = { kind = "place", name = c.go } }
 	else
 		step = { type = "wait", text = c.wait }
 	end
@@ -331,6 +333,18 @@ local function curatedStep(c, data, faction)
 		copy[k] = v
 	end
 	copy.tip, copy.verified, copy.curated, copy.done, copy.where = c.tip, c.verified, true, c.done, c.where
+	-- a note's at = { x, y, ... } (0-100, on c.map) replaces the data's spots
+	if c.at and c.map and copy.who then
+		local who = {}
+		for k, v in pairs(copy.who) do
+			who[k] = v
+		end
+		who.map, who.spots, who.inst, who.entrances = c.map, {}, nil, nil
+		for i, v in ipairs(c.at) do
+			who.spots[i] = math.floor(v * 10 + 0.5)
+		end
+		copy.who = who
+	end
 	return copy, match
 end
 

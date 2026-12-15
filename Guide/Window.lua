@@ -15,6 +15,7 @@ local ICONS = {
 	action = "Interface\\GossipFrame\\GossipGossipIcon",
 	learn = "Interface\\GossipFrame\\TrainerGossipIcon",
 	wait = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+	go = "Interface\\Icons\\INV_Misc_Map_01",
 }
 
 local frame

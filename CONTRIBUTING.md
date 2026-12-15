@@ -42,7 +42,7 @@ Notes use ID numbers, not names:
 
 - **The collectible:** RESEARCH.md lists them. Otherwise, it's the number in the item's Wowhead link (`wowhead.com/forever/item=13335` is 13335).
 - **Quests, spells and NPCs:** the same, from their links: `quest=7946`, `spell=3928`, `npc=10440`.
-- **Maps:** copy one from a note that already uses that zone, or ask.
+- **Maps and coordinates:** stand on the spot in game and type `/wcollect here`. A box opens with something like `map = 1431, at = { 41.2, 65.8 },` already selected: press Ctrl+C, then paste it into your step. Inside dungeons and raids there are no coordinates, so it says so.
 
 If the collectible isn't in Worth Collecting's list at all, the checks say so. Mention it in the pull request and it gets added.
 
@@ -146,10 +146,12 @@ Each step is one of these:
 | `action = "dance"`, `target = "NPC name"` | Do an emote at this NPC: dance, wave, hug, kiss, cheer, bow, salute, roar, flex, pet, sit or sleep. | `{ action = "dance", target = "Excitable Slime" }` |
 | `use = itemId` | Use this item. | `{ use = 279450 }` |
 | `wait = "text"` | Anything else, in your own words. | `{ wait = "Come back when the Darkmoon Faire is in town." }` |
+| `go = "label"`, `map = mapId`, `at = { x, y }` | Go to a spot that has no NPC, named by the label. Needs `map` and `at`. | `{ go = "The old well", map = 1431, at = { 62.1, 30.4 } }` |
 
 Any step can also have:
 
 - `tip = "text"`: shown under the step.
+- `map = mapId`, `at = { x, y }`: exactly where, from `/wcollect here`. It replaces the data's spots for that step, and Go and Guide Me's waypoints lead there. Several spots go in one list: `at = { 41.2, 65.8, 43.0, 60.1 }`. Not on `use` or `wait` steps: put a `go` step before them instead.
 - `where = "text"`: more about where it is, shown after the zone or dungeon ("Behind the bar in the Grim Guzzler"). For someone with no place in the data at all, it's the only location shown; without it, that step says "Location not known yet".
 - `verified = { who = "name", when = "2026-12-12" }`: you checked it in game. Without it, the tip shows "Not yet confirmed".
 - `done = { ... }`: how Worth Collecting knows the step is finished, so the guide moves on by itself. See below.
@@ -163,6 +165,13 @@ A `buy` or `quest` step that's already in the data is matched to it, and the dat
 		{ quest = 7946, tip = "Morja is only there while the Darkmoon Faire is in town." },
 	},
 },
+```
+
+A step that needs you somewhere with no NPC, then something done there, is a `go` step followed by the doing. This one is made up:
+
+```lua
+		{ go = "The old well", map = 1431, at = { 62.1, 30.4 } },
+		{ use = 280612, tip = "Use it standing right next to the well." },
 ```
 
 Once you've done a step in game, add `verified` to it:
@@ -180,7 +189,7 @@ Without `done`, each step has its own check:
 - quest: handed in.
 - find: you target the NPC.
 - emote: the NPC says or emotes anything in chat after.
-- use and wait steps you write: never by themselves, only Next moves on.
+- use, wait and go steps you write: never by themselves, only Next moves on.
 
 `done` replaces those. Add it when the usual check is wrong for that step. Any one of its checks is enough:
 

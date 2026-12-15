@@ -151,8 +151,23 @@ local use = al.steps[#al.steps]
 check(al.way.kind == "combine" and use.type == "use" and use.item == 279450 and use.count == 6 and use.makes == 279471,
 	"alcaz: use 6 of item 279450 to make it")
 check(ns.StepText(use):find("once you have 6", 1, true), "alcaz: says how many")
+-- at and go: a note's own coordinates
+ns.Notes[900001] = { steps = {
+	{ find = "Excitable Slime", map = 1431, at = { 41.2, 65.8 } },
+	{ go = "Ruins of Ban'aethal", map = 1431, at = { 62.1, 30.4, 63, 31 } },
+	{ use = 280612 },
+} }
+ns.Sources.items[900001] = { n = "Test", k = "fun" }
+local tg = ns.Steps.Build(900001)
+check(tg.steps[1].who.map == 1431 and tg.steps[1].who.spots[1] == 412 and tg.steps[1].who.spots[2] == 658, "at: a find step uses the note's coordinates, 0-1000")
+check(tg.steps[2].type == "go" and tg.steps[2].who.kind == "place" and #tg.steps[2].who.spots == 4, "go: a labelled place with its spots")
+check(ns.StepText(tg.steps[2]) == "Go to Ruins of Ban'aethal", "go: step text: " .. tostring(ns.StepText(tg.steps[2])))
+check(ns.WhereText(tg.steps[1].who):find("41.2", 1, true), "at: where text shows the coordinates: " .. tostring(ns.WhereText(tg.steps[1].who)))
+local slime = ns.Steps.Build(275682)
+check(slime.steps[2].who.map ~= 1431 or slime.steps[2].who.spots[1] ~= 412, "at doesn't leak into another guide's NPC")
+ns.Notes[900001], ns.Sources.items[900001] = nil, nil
 -- curated notes use only fields the addon reads
-local STEP_FIELDS = { buy = 1, quest = 1, find = 1, map = 1, action = 1, target = 1, use = 1, wait = 1, tip = 1, verified = 1, done = 1, where = 1 }
+local STEP_FIELDS = { buy = 1, quest = 1, find = 1, map = 1, action = 1, target = 1, use = 1, wait = 1, go = 1, at = 1, tip = 1, verified = 1, done = 1, where = 1 }
 local DONE_FIELDS = { quest = 1, item = 1, count = 1, aura = 1, known = 1, target = 1, heard = 1, from = 1, manual = 1 }
 local NOTE_FIELDS = { steps = 1, after = 1, sources = 1, kind = 1, source = 1, verified = 1, how = 1 }
 for itemId, note in pairs(ns.Notes) do
@@ -164,6 +179,19 @@ for itemId, note in pairs(ns.Notes) do
 	for i, c in ipairs(note.steps or {}) do
 		for k in pairs(c) do
 			check(STEP_FIELDS[k], ("note %d step %d: unknown field %s"):format(itemId, i, tostring(k)))
+		end
+		local where = ("note %d step %d: "):format(itemId, i)
+		if c.at ~= nil then
+			local ok = type(c.at) == "table" and #c.at >= 2 and #c.at % 2 == 0
+			for _, v in ipairs(type(c.at) == "table" and c.at or {}) do
+				ok = ok and type(v) == "number" and v >= 0 and v <= 100
+			end
+			check(ok, where .. "at needs pairs of numbers from 0 to 100, like at = { 41.2, 65.8 }")
+			check(type(c.map) == "number", where .. "at needs a map = number too")
+			check(not (c.use or c.wait), where .. "use and wait steps can't have at: put a go step before it")
+		end
+		if c.go then
+			check(c.at and c.map, where .. "a go step needs map and at")
 		end
 		for k in pairs(c.done or {}) do
 			check(DONE_FIELDS[k], ("note %d step %d: unknown done field %s"):format(itemId, i, tostring(k)))

@@ -487,6 +487,11 @@ ns.SelectItem(275682) FLUSH()
 local nums = {}
 for _,o in ipairs(order) do if o.stepIndex and o.__shown and o.num then nums[#nums+1] = (o.num.__shown and o.num.__text or "") .. (o.dot.__shown and "dot" or "") end end
 check(nums[1] == "1." and nums[2] == "2." and #nums >= 3, "the slime's steps read 1., 2., ...: "..table.concat(nums, " "))
+-- /wcollect here: map and coordinates ready to paste
+check(ns.HereLine() == "map = 1458, at = { 50.0, 50.0 },", "here line: "..tostring(ns.HereLine()))
+local before = #POPUPS
+ns.kit.onSlash("here")
+check(POPUPS[before+1] == "WorthCollecting_HERE" and StaticPopupDialogs.WorthCollecting_HERE.hasEditBox, "/wcollect here opens a copy box")
 -- done checks for made steps
 local sqg = ns.Steps.Build(4401)
 check(ns.Progress.Checks(sqg.steps[#sqg.steps]).item==4401 and ns.Progress.Checks(sqg.steps[#sqg.steps-1]).known==3928, "craft step: done with the item, recipe step: done once learned")

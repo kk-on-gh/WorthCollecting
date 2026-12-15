@@ -5,6 +5,9 @@ ns.CHANGELOG = {
 	{
 		version = "0.1-alpha2", date = "", shipped = false,
 		sections = {
+			{ heading = "Added", items = {
+				"For note writers: /wcollect here shows your map and coordinates, ready to paste into a note. Notes can now place a step at exact coordinates, or send you to a spot with no NPC.",
+			}},
 			{ heading = "Changed", items = {
 				"Worth Collecting has its own icon: a loot bag, on the minimap button, in the addon list and on the About page.",
 			}},

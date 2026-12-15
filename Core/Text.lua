@@ -101,6 +101,7 @@ local L = {
 		questFrom = "Quest: %s, from %s",
 		handIn = "Hand in to %s",
 		find = "Find %s",
+		go = "Go to %s",
 		use = "Use %s",
 		useCount = "Use %s once you have %d",
 		learnRecipe = "Use %s to learn the recipe",
@@ -118,6 +119,8 @@ local L = {
 	},
 
 	MENU_OPEN = "Open Window",
+	HERE = "Where you're standing, ready to paste into a note. Press Ctrl+C to copy it.",
+	HERE_NONE = "Can't read your position here. Dungeons and raids have no map coordinates.",
 	MINIMAP_COUNTS = "Missing %d of %d",
 }
 ns.L = L
@@ -181,6 +184,8 @@ function ns.StepText(step)
 		return main, #extra > 0 and table.concat(extra, " ") or nil
 	elseif t == "find" then
 		return S.find:format(who or "?")
+	elseif t == "go" then
+		return S.go:format(who or "?")
 	elseif t == "use" then
 		if step.learn then
 			return S.learnRecipe:format(ns.ItemName(step.item))
