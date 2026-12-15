@@ -41,7 +41,8 @@ Malice may leave comments, or suggest a change you can accept with **Commit sugg
 Notes use ID numbers, not names:
 
 - **The collectible:** RESEARCH.md lists them. Otherwise, it's the number in the item's Wowhead link (`wowhead.com/forever/item=13335` is 13335).
-- **Quests and maps:** the same, from the quest's link (`quest=7946`). Map numbers are in the notes that already use them, or ask.
+- **Quests, spells and NPCs:** the same, from their links: `quest=7946`, `spell=3928`, `npc=10440`.
+- **Maps:** copy one from a note that already uses that zone, or ask.
 
 If the collectible isn't in Worth Collecting's list at all, the checks say so. Mention it in the pull request and it gets added.
 
@@ -77,7 +78,7 @@ Each note is keyed by the collectible's item ID. Here's the Excitable Slime's:
 },
 ```
 
-Text goes in "quotes", and every line inside `{ }` ends with a comma.
+Text goes in "quotes", and every line inside `{ }` ends with a comma. Anything after `--` on a line is a comment for people reading the file, like the collectible's name.
 
 ## The whole note
 
@@ -85,12 +86,51 @@ Text goes in "quotes", and every line inside `{ }` ends with a comma.
 |---|---|
 | `steps = { ... }` | The steps, below. |
 | `after = "text"` | What to do once you have it, shown under the last step. |
-| `kind = "keep"`, `"stock"` or `"key"` | Fun items only: keep one, used up, or opens something else. |
+| `kind = "keep"`, `"stock"` or `"key"` | Fun items only, below. |
 | `source = "promo"` | It only came from a promotion (a Collector's Edition, BlizzCon, a code). It then says "Promotion" instead of "Missing", and stays out of the Missing list and counts until you have it. The data's own ways are kept out of the guide, unless the note has `steps`. |
 | `source = "shop"` | The same, for something that comes with a Shop purchase (a pack or edition): it says "Shop". |
 | `how = "text"` | For a promotion or the Shop: how it was or is had, shown where the steps would be. |
 | `verified = { who = "name", when = "2026-12-13" }` | For `source = "promo"` or `"shop"`: you checked it can't be had in game. Without it, it shows "Not yet confirmed". |
 | `sources = { "url", ... }` | Where you found it out, for whoever checks it next. |
+
+### `source` or `sources`?
+
+They look alike but do different jobs:
+
+- **`sources`**, with an s, is a list of links to where you found things out. Any note can have one. Nobody sees it in game: it's for the next person who checks the note.
+- **`source`**, no s, says the collectible can't be had by playing: `"promo"` or `"shop"`. Only those notes have it.
+
+Pachimari has both:
+
+```lua
+[280614] = { -- Pachimari
+	source = "shop",
+	how = "Comes with the Skyborne Epic Pack, the Forever Collector's Edition or the Warcraft Forever Collection.",
+	verified = { who = "Malice", when = "2026-12-13" },
+	sources = {
+		"https://warcraft.wiki.gg/wiki/Pachimari",
+		"https://warcraft.wiki.gg/wiki/Skyborne_Epic_Pack",
+	},
+},
+```
+
+### Fun items
+
+Fun items say what kind they are:
+
+- `kind = "keep"`: having one is enough (Cozy Sleeping Bag).
+- `kind = "stock"`: it gets used up, so how many you have matters (Noggenfogger Elixir).
+- `kind = "key"`: you need it for something else (Night Watchman's Torch).
+
+```lua
+[211527] = { -- Cozy Sleeping Bag
+	kind = "keep",
+	steps = {
+		{ quest = 79976, tip = "The last of a trail of notes and hidden objects that starts in the Barrens (Horde) or Westfall (Alliance)." },
+	},
+	after = "Lost it? Rix Xizzix, Lost and Found in Booty Bay, sells another.",
+},
+```
 
 `RESEARCH.md` lists everything nobody has written a note for yet. It's rebuilt each time the extract runs.
 
@@ -98,23 +138,39 @@ Text goes in "quotes", and every line inside `{ }` ends with a comma.
 
 Each step is one of these:
 
-| Field | The step |
-|---|---|
-| `buy = itemId` | Buy this item. The vendor comes from the data. |
-| `quest = questId` | Do this quest. Its giver comes from the data. |
-| `find = "NPC name"`, `map = mapId` | Go find this NPC. |
-| `action = "dance"`, `target = "NPC name"` | Do an emote at this NPC: dance, wave, hug, kiss, cheer, bow, salute, roar, flex, pet, sit or sleep. |
-| `use = itemId` | Use this item. |
-| `wait = "text"` | Anything else, in your own words. |
-
-A `buy` or `quest` step that's already in the data is matched to it, and the data's own steps for it stay in order around yours.
+| Field | The step | For example |
+|---|---|---|
+| `buy = itemId` | Buy this item. The vendor comes from the data. | `{ buy = 11325 }` |
+| `quest = questId` | Do this quest. Its giver comes from the data. | `{ quest = 7946 }` |
+| `find = "NPC name"`, `map = mapId` | Go find this NPC. | `{ find = "Night Watch Guard", map = 1431 }` |
+| `action = "dance"`, `target = "NPC name"` | Do an emote at this NPC: dance, wave, hug, kiss, cheer, bow, salute, roar, flex, pet, sit or sleep. | `{ action = "dance", target = "Excitable Slime" }` |
+| `use = itemId` | Use this item. | `{ use = 279450 }` |
+| `wait = "text"` | Anything else, in your own words. | `{ wait = "Come back when the Darkmoon Faire is in town." }` |
 
 Any step can also have:
 
 - `tip = "text"`: shown under the step.
 - `where = "text"`: more about where it is, shown after the zone or dungeon ("Behind the bar in the Grim Guzzler"). For someone with no place in the data at all, it's the only location shown; without it, that step says "Location not known yet".
 - `verified = { who = "name", when = "2026-12-12" }`: you checked it in game. Without it, the tip shows "Not yet confirmed".
-- `done = { ... }`: how Worth Collecting knows the step is finished, so the guide moves on by itself.
+- `done = { ... }`: how Worth Collecting knows the step is finished, so the guide moves on by itself. See below.
+
+A `buy` or `quest` step that's already in the data is matched to it, and the data's own steps for it stay in order around yours. So a note only needs the steps it adds something to. The Jubling's data already has both of these steps, with the vendor and the quest giver. The note adds where the vendor stands and a tip:
+
+```lua
+[19450] = { -- A Jubling's Tiny Home
+	steps = {
+		{ buy = 11325, where = "Behind the bar in the Grim Guzzler" },
+		{ quest = 7946, tip = "Morja is only there while the Darkmoon Faire is in town." },
+	},
+},
+```
+
+Once you've done a step in game, add `verified` to it:
+
+```lua
+		{ quest = 7946, tip = "Morja is only there while the Darkmoon Faire is in town.",
+			verified = { who = "YourName", when = "2026-12-15" } },
+```
 
 ## When a step is done
 
@@ -124,8 +180,9 @@ Without `done`, each step has its own check:
 - quest: handed in.
 - find: you target the NPC.
 - emote: the NPC says or emotes anything in chat after.
+- use and wait steps you write: never by themselves, only Next moves on.
 
-`done` replaces those. Any one of its checks is enough:
+`done` replaces those. Add it when the usual check is wrong for that step. Any one of its checks is enough:
 
 | Check | Done when |
 |---|---|
@@ -136,6 +193,22 @@ Without `done`, each step has its own check:
 | `target = true` | You target the step's NPC. A name or NPC ID instead of `true` means that NPC. |
 | `heard = "words"` | The step's NPC says these words in chat (any case). `heard = true` means any line. `from = "name"` or an NPC ID listens to someone else. |
 | `manual = true` | Never by itself: only Next moves on. |
+
+Some examples:
+
+```lua
+-- the slime's own line, not just anything it says
+{ action = "dance", target = "Excitable Slime", done = { heard = "wriggles" } },
+
+-- it takes 6 to make the Alcaz Operative Insignia, not 1
+{ wait = "Collect Fractured Insignias.", done = { item = 279450, count = 6 } },
+
+-- done once the schematic is learned, even after the scroll is gone
+{ use = 4408, done = { known = 3928 } },
+
+-- targeting isn't really the end of this step: only Next moves on
+{ find = "Night Watch Guard", map = 1431, done = { manual = true } },
+```
 
 Targeting and chat only count on the step the guide is on, so nothing that happens earlier skips you ahead. A step also counts as done once a later one is.
 
