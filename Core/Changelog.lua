@@ -3,9 +3,10 @@ local _, ns = ...
 -- mirrors CHANGELOG.md, newest first. the game can't read that file
 ns.CHANGELOG = {
 	{
-		version = "0.1-alpha2", date = "", shipped = false,
+		version = "0.1-alpha2", date = "2026-12-17", shipped = true,
 		sections = {
 			{ heading = "Added", items = {
+				"A Wowhead button under Guide Me gives you the item's Forever page link to copy into your browser.",
 				"For note writers: /wcollect here shows your map and coordinates, ready to paste into a note. Notes can now place a step at exact coordinates, or send you to a spot with no NPC.",
 			}},
 			{ heading = "Changed", items = {

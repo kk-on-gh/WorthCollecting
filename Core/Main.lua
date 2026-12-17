@@ -75,8 +75,9 @@ function ns.HereLine()
 	return string.format("map = %d, at = { %.1f, %.1f },", map, pos.x * 100, pos.y * 100)
 end
 
-StaticPopupDialogs[ns.name .. "_HERE"] = {
-	text = L.HERE,
+-- copy box: text_arg1 is the prompt, data the text to copy
+StaticPopupDialogs[ns.name .. "_COPY"] = {
+	text = "%s",
 	button1 = OKAY,
 	hasEditBox = true,
 	editBoxWidth = 260,
@@ -92,6 +93,14 @@ StaticPopupDialogs[ns.name .. "_HERE"] = {
 	whileDead = true,
 	hideOnEscape = true,
 }
+
+function ns.ShowCopy(prompt, text)
+	StaticPopup_Show(ns.name .. "_COPY", prompt, nil, text)
+end
+
+function ns.WowheadURL(id)
+	return string.format("https://www.wowhead.com/forever/item=%d", id)
+end
 
 local function debugGuide(line)
 	local find = _G[ns.name .. "FindButton"]
@@ -141,7 +150,7 @@ ns.kit.onSlash = function(msg)
 	elseif cmd == "here" then
 		local here = ns.HereLine()
 		if here then
-			StaticPopup_Show(ns.name .. "_HERE", nil, nil, here)
+			ns.ShowCopy(L.HERE, here)
 		else
 			ns.Print(L.HERE_NONE)
 		end

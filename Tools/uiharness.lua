@@ -209,7 +209,7 @@ DEFAULT_CHAT_FRAME = {AddMessage=function(_,m) if os.getenv("V") or m:find("fail
 for _,k in ipairs{"GameFontNormal","GameFontNormalSmall","GameFontNormalLarge","GameFontHighlight","GameFontHighlightSmall","GameFontHighlightLarge","GameFontDisable","GameFontDisableSmall","ChatFontNormal"} do new("Font",k) end
 UISpecialFrames={} StaticPopupDialogs={} SlashCmdList={}
 POPUPS={}
-function StaticPopup_Show(k) POPUPS[#POPUPS+1]=k end function StaticPopup_Hide(k) POPUPS[#POPUPS+1]="-"..k end
+function StaticPopup_Show(k,a,b,d) POPUPS[#POPUPS+1]=k POPUP_ARGS={a,b,d} end function StaticPopup_Hide(k) POPUPS[#POPUPS+1]="-"..k end
 C_Timer={After=function(t,f) timers[#timers+1]=f end,NewTimer=function(t,f) local c={Cancel=function(s) s.x=true end} timers[#timers+1]=function() if not c.x then f() end end return c end,NewTicker=function() return {Cancel=function() end} end}
 function FLUSH() for _=1,20 do local l=timers timers={} if #l==0 then break end for _,f in ipairs(l) do f() end end end
 function PENDING() return #timers end
@@ -491,7 +491,13 @@ check(nums[1] == "1." and nums[2] == "2." and #nums >= 3, "the slime's steps rea
 check(ns.HereLine() == "map = 1458, at = { 50.0, 50.0 },", "here line: "..tostring(ns.HereLine()))
 local before = #POPUPS
 ns.kit.onSlash("here")
-check(POPUPS[before+1] == "WorthCollecting_HERE" and StaticPopupDialogs.WorthCollecting_HERE.hasEditBox, "/wcollect here opens a copy box")
+check(POPUPS[before+1] == "WorthCollecting_COPY" and StaticPopupDialogs.WorthCollecting_COPY.hasEditBox and POPUP_ARGS[3] == ns.HereLine(), "/wcollect here opens a copy box")
+-- Wowhead button: Forever item link in the copy box
+local wh
+for _,o in ipairs(order) do if o.__fs and o.__fs.__text=="Wowhead" then wh=o end end
+before = #POPUPS
+wh.__scripts.OnClick(wh)
+check(POPUPS[before+1] == "WorthCollecting_COPY" and POPUP_ARGS[3] == "https://www.wowhead.com/forever/item=275682", "Wowhead button copies the slime's Forever link: "..tostring(POPUP_ARGS and POPUP_ARGS[3]))
 -- done checks for made steps
 local sqg = ns.Steps.Build(4401)
 check(ns.Progress.Checks(sqg.steps[#sqg.steps]).item==4401 and ns.Progress.Checks(sqg.steps[#sqg.steps-1]).known==3928, "craft step: done with the item, recipe step: done once learned")

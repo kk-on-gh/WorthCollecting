@@ -1,9 +1,10 @@
 # Changelog
 
-## [0.1-alpha2]
+## [0.1-alpha2] - 2026-12-17
 
 ### Added
 
+- A Wowhead button under Guide Me gives you the item's Forever page link to copy into your browser.
 - For note writers: /wcollect here shows your map and coordinates, ready to paste into a note. Notes can now place a step at exact coordinates, or send you to a spot with no NPC.
 
 ### Changed

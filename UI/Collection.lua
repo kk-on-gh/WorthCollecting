@@ -655,6 +655,13 @@ function ns.BuildCollectionDetail(parent)
 	end, L.GUIDE_ME_TIP)
 	header.guide:SetPoint("TOPRIGHT", -10, -10)
 
+	header.wowhead = ns.CreateButton(header, L.WOWHEAD, 100, 20, function()
+		if ns.selectedItem then
+			ns.ShowCopy(L.WOWHEAD_COPY, ns.WowheadURL(ns.selectedItem))
+		end
+	end, L.WOWHEAD_TIP)
+	header.wowhead:SetPoint("TOP", header.guide, "BOTTOM", 0, -2)
+
 	header.name = Skin.Text(header, "ARTWORK", "GameFontNormalLarge")
 	header.name:SetPoint("TOPLEFT", header.icon, "TOPRIGHT", 10, -2)
 	header.name:SetPoint("RIGHT", header.guide, "LEFT", -8, 0)
@@ -664,7 +671,7 @@ function ns.BuildCollectionDetail(parent)
 
 	header.meta = Skin.Text(header, "ARTWORK", "GameFontDisableSmall")
 	header.meta:SetPoint("TOPLEFT", header.name, "BOTTOMLEFT", 0, -4)
-	header.meta:SetPoint("RIGHT", -12, 0)
+	header.meta:SetPoint("RIGHT", header.wowhead, "LEFT", -8, 0)
 	header.meta:SetJustifyH("LEFT")
 	header.meta:SetWordWrap(false)
 

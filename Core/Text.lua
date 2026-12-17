@@ -120,6 +120,9 @@ local L = {
 
 	MENU_OPEN = "Open Window",
 	HERE = "Where you're standing, ready to paste into a note. Press Ctrl+C to copy it.",
+	WOWHEAD = "Wowhead",
+	WOWHEAD_TIP = "A link to this item on Wowhead's Forever pages, with its sources and players' comments.",
+	WOWHEAD_COPY = "This item on Wowhead. Press Ctrl+C to copy the link, then paste it into your browser.",
 	HERE_NONE = "Can't read your position here. Dungeons and raids have no map coordinates.",
 	MINIMAP_COUNTS = "Missing %d of %d",
 }
